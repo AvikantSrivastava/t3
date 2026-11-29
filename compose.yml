@@ -23,7 +23,7 @@ services:
       - -c
       - "8192"
     ports:
-      - 4001:8000
+      - "${NODE1_PORT:-4001}:8000"
   node-2:
     container_name: node-2-qwen3.6
     image: ghcr.io/avikantsrivastava/llm-inference-engine/base
@@ -46,7 +46,7 @@ services:
       - -c
       - "8192"
     ports:
-      - 4002:8000
+      - "${NODE2_PORT:-4002}:8000"
 
   node-3:
     container_name: node-3-qwen3.6
@@ -70,4 +70,4 @@ services:
       - -c
       - "8192"
     ports:
-      - 4003:8000
+      - "${NODE3_PORT:-4003}:8000"
