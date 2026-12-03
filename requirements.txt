@@ -1,0 +1,6 @@
+torch
+transformers
+requests
+fastapi
+uvicorn
+pydantic>=2,<3
