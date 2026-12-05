@@ -19,6 +19,7 @@ from pydantic import (
 )
 
 from classifier_router import load_classifier
+from gossip import Gossip
 from heuristic_router import NoEligibleWorker
 from node_config import engine_address, load_config
 from proxy_router import route_request
@@ -61,6 +62,16 @@ class GossipSnapshot(BaseModel):
 
 
 # Define the incoming query format
+
+class SwimPing(BaseModel):
+
+    members: dict
+
+
+class SwimPingReq(BaseModel):
+
+    target: str
+
 
 class RouteInput(BaseModel):
 
@@ -202,6 +213,18 @@ async def lifespan(app):
 
     poller.start()
 
+    gossip = Gossip(state)
+
+    app.state.gossip = gossip
+
+    gossiper = Thread(
+        target=gossip.run,
+        daemon=True,
+        name="gossip"
+    )
+
+    gossiper.start()
+
     try:
 
         yield
@@ -211,6 +234,8 @@ async def lifespan(app):
         state.stop.set()
 
         poller.join(timeout=8)
+
+        gossiper.join(timeout=8)
 
 
 # Initialize FastAPI application
@@ -331,6 +356,50 @@ def update_gossip(
         ) from exc
 
     return {"accepted": len(gossip_workers)}
+
+
+# SWIM: merge the sender's table and reply with ours
+
+@app.post("/swim/ping")
+def swim_ping(
+    message: SwimPing,
+    request: Request,
+    authorization: str | None = Header(default=None)
+):
+
+    state = authorize(request, authorization)
+
+    gossip = request.app.state.gossip
+
+    try:
+        gossip.merge(message.members)
+    except (KeyError, TypeError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="Malformed gossip table"
+        ) from exc
+
+    return {"from": state.proxy_id, "members": gossip.table()}
+
+
+# SWIM: ping a peer on behalf of another node
+
+@app.post("/swim/ping-req")
+def swim_ping_req(
+    message: SwimPingReq,
+    request: Request,
+    authorization: str | None = Header(default=None)
+):
+
+    state = authorize(request, authorization)
+
+    if message.target not in state.config.peer_router_urls:
+        raise HTTPException(
+            status_code=422,
+            detail="Unknown peer"
+        )
+
+    return {"ok": request.app.state.gossip.send_ping(message.target)}
 
 
 # Receive incoming query from gateway

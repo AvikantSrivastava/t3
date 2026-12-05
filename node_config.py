@@ -56,6 +56,11 @@ class NodeConfig:
     api_token: str
     metrics_interval: float
     metrics_max_age: float
+    peer_router_urls: tuple
+    gossip_interval: float
+    gossip_fanout: int
+    ping_timeout: float
+    suspect_timeout: float
 
 
 def load_config():
@@ -94,6 +99,16 @@ def load_config():
             "Metrics max age must exceed polling interval"
         )
 
+    peer_router_urls = tuple(
+        engine_address(peer.strip())
+        for peer in required_env("PEER_ROUTER_URLS").split(",")
+    )
+
+    gossip_fanout = int(os.getenv("GOSSIP_FANOUT", "3"))
+
+    if gossip_fanout < 1:
+        raise ValueError("GOSSIP_FANOUT must be at least 1")
+
     return NodeConfig(
         node_id,
         model_type,
@@ -101,5 +116,10 @@ def load_config():
         frozenset(allowed_engine_urls),
         api_token,
         metrics_interval,
-        metrics_max_age
+        metrics_max_age,
+        peer_router_urls,
+        positive_seconds("GOSSIP_INTERVAL_SECONDS", 1),
+        gossip_fanout,
+        positive_seconds("PING_TIMEOUT_SECONDS", 0.5),
+        positive_seconds("SUSPECT_TIMEOUT_SECONDS", 3)
     )
