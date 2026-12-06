@@ -34,11 +34,13 @@ src/t3/
     state.py        AgentState: local worker + gossiped fleet
     http/           one APIRouter per capability, plus shared deps
   gateway/          separate gateway service
-dev/                fake_engine.py: stdlib stand-in for llama-server
+  cli.py            entrypoints: agent, gossip, gateway, fake-engine
+  devtools/         fake_engine.py (stdlib llama-server stand-in)
+dev/                env/ (local node configs), bastion/, node-entrypoint.sh
 tests/              pytest
-Dockerfile          t3-agent image (gossip-only; --build-arg EXTRAS="--extra routing" for routing)
+Dockerfile          default target: agent alone; `dev-node` target: agent + fake engine
 compose/
-  dev.compose.yml   3 agents + 3 fake engines, gossip only
+  dev.compose.yml   3 nodes, each one container (agent + fake engine)
   prod.compose.yml  production deployment (empty for now)
 ```
 
@@ -90,8 +92,11 @@ declare dependencies in `pyproject.toml` and run `uv lock`.
 uv sync                    # core + dev group (gateway, gossip-only agent, tests)
 uv sync --extra routing    # also torch + transformers for routing agents
 uv run pytest -q           # tests
-uv run t3-agent            # agent; config from env, AGENT_PORT default 9000
-uv run uvicorn t3.gateway.main:app --port 7000
+uv run agent              # agent; config from env, AGENT_PORT default 9000
+uv run gossip             # agent with routing + checkpointing off
+uv run gateway            # gateway; GATEWAY_PORT default 7000
+uv run fake-engine --port 8201                     # llama.cpp stand-in
+uv run --env-file dev/env/node-1.env gossip        # local node 1 (see dev/env/)
 uv add <pkg>               # runtime dependency
 uv add --optional routing <pkg>   # routing-only dependency
 uv add --dev <pkg>         # dev tool
@@ -104,16 +109,29 @@ docker build -t t3-agent:latest .                                  # gossip-only
 docker build -t t3-agent:routing --build-arg EXTRAS="--extra routing" .
 ```
 
-Gossip cluster test (podman or docker):
+Gossip cluster test (podman or docker). Each node is one container running
+the agent on :9000 and a fake engine on :8000, like an agent/engine pod.
+`ENGINE_URL` must be the node's reachable name (`http://node-1:8000`), not
+127.0.0.1, because it is gossiped to peers:
 
 ```sh
-alias dc='docker compose -f compose/dev.compose.yml'
-dc up --build -d
-curl -s localhost:19001/swim/members
-dc stop agent-3    # suspect within ~1s, dead after SUSPECT_TIMEOUT
-dc start agent-3   # rejoins with a higher incarnation
-dc down
+docker compose -f compose/dev.compose.yml up --build -d
+docker compose -f compose/dev.compose.yml logs -f                    # all nodes (or add node-1)
+docker compose -f compose/dev.compose.yml exec bastion t3-cluster    # every node's view
+docker compose -f compose/dev.compose.yml exec bastion bash          # shell with curl, jq
+docker compose -f compose/dev.compose.yml stop node-3                # suspect ~1s, then dead
+docker compose -f compose/dev.compose.yml start node-3               # rejoins, new incarnation
+docker compose -f compose/dev.compose.yml down
 ```
+
+The `bastion` service (`dev/bastion/`) sits on the cluster network; its `NODES`
+env lists the nodes `t3-cluster` queries, so update it when adding nodes.
+
+Each agent logs one `round N | probed ... | view alive= suspect= dead=` line
+per round, plus membership events: `X joined`, `Learned of X via Y`
+(second-hand gossip), `X is now SUSPECT/DEAD (via Y)`, `X has new incarnation`
+(restart), and refutations. `LOG_LEVEL=DEBUG` adds every ping;
+`ACCESS_LOG=true` adds uvicorn's per-request lines.
 
 With rootless podman, `docker run -p` on the default (pasta) network may
 reset connections to published ports; use `--network bridge`. Compose
