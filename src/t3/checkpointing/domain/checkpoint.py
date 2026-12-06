@@ -19,4 +19,4 @@ def checkpoint_filename(node_id, slot_id, created_at):
     # llama.cpp rejects filenames with path separators; keep it plain
     safe_node = re.sub(r"[^A-Za-z0-9_.-]", "_", node_id)
 
-    return "{}-slot{}-{}.bin".format(safe_node, slot_id, int(created_at * 1000))
+    return f"{safe_node}-slot{slot_id}-{int(created_at * 1000)}.bin"

@@ -56,7 +56,7 @@ def create_app(config=None):
                 thread.join(timeout=8)
 
     app = FastAPI(
-        title="T3 agent " + config.node_id,
+        title=f"T3 agent {config.node_id}",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,

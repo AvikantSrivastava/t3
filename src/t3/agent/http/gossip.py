@@ -1,11 +1,14 @@
 """SWIM endpoints, plus read-only views of membership for operators."""
 
+import logging
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from t3.agent.http.deps import State
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -27,6 +30,7 @@ class GossipSnapshot(BaseModel):
 
 
 class SwimPing(BaseModel):
+    sender: str | None = Field(default=None, alias="from", max_length=128)
     members: dict
 
 
@@ -42,8 +46,10 @@ def swim_ping(message: SwimPing, request: Request, state: State):
 
     gossip = request.app.state.gossip
 
+    logger.debug(f"Ping from {message.sender or 'unknown'}")
+
     try:
-        gossip.merge(message.members)
+        gossip.merge(message.members, source=message.sender)
     except (KeyError, TypeError) as exc:
         raise HTTPException(status_code=422, detail="Malformed gossip table") from exc
 
@@ -59,7 +65,15 @@ def swim_ping_req(message: SwimPingReq, request: Request, state: State):
     if message.target not in state.config.peer_router_urls:
         raise HTTPException(status_code=422, detail="Unknown peer")
 
-    return {"ok": request.app.state.gossip.send_ping(message.target)}
+    gossip = request.app.state.gossip
+
+    ok = gossip.send_ping(message.target)
+
+    target = gossip.membership.name_for(message.target)
+
+    logger.info(f"Ping-req: pinged {target} for a peer: {'ok' if ok else 'FAILED'}")
+
+    return {"ok": ok}
 
 
 # This agent's view of the cluster, with alive/suspect/dead status

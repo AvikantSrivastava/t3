@@ -60,7 +60,7 @@ def route(payload: RouteInput, state: State):
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     except WorkerRequestError as exc:
-        logger.warning("Worker inference failed on proxy %s", state.proxy_id)
+        logger.warning(f"Worker inference failed on proxy {state.proxy_id}")
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return {"answer": answer}

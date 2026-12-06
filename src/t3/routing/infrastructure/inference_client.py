@@ -9,7 +9,7 @@ class WorkerRequestError(RuntimeError):
 
 def send_request(text, selected_worker):
 
-    url = selected_worker["url"] + "/v1/chat/completions"
+    url = f"{selected_worker['url']}/v1/chat/completions"
 
     payload = {"messages": [{"role": "user", "content": text}], "stream": False}
 
@@ -28,5 +28,5 @@ def send_request(text, selected_worker):
         TypeError,
     ) as exc:
         raise WorkerRequestError(
-            "Inference failed on worker " + selected_worker["id"]
+            f"Inference failed on worker {selected_worker['id']}"
         ) from exc

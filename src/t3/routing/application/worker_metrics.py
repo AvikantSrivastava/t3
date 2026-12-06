@@ -30,7 +30,7 @@ def update_worker_metrics(worker):
         worker["healthy"] = True
 
     except requests.RequestException, ValueError:
-        logger.warning("Metrics unavailable for %s", worker["id"])
+        logger.warning(f"Metrics unavailable for {worker['id']}")
 
         worker["processing"] = None
 

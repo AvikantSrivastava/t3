@@ -18,4 +18,4 @@ def required_model_type(label):
     try:
         return _MODEL_TYPE_BY_LABEL[label.upper()]
     except KeyError:
-        raise ValueError("Unknown complexity label: " + label) from None
+        raise ValueError(f"Unknown complexity label: {label}") from None

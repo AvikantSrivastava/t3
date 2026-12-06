@@ -14,11 +14,13 @@ class SwimClient:
 
     # Direct ping; returns (peer node_id, peer's membership table)
 
-    def ping(self, url, members):
+    def ping(self, url, members, sender):
 
         try:
             response = requests.post(
-                url + "/swim/ping", json={"members": members}, timeout=self.ping_timeout
+                f"{url}/swim/ping",
+                json={"from": sender, "members": members},
+                timeout=self.ping_timeout,
             )
 
             response.raise_for_status()
@@ -28,7 +30,7 @@ class SwimClient:
             return reply["from"], reply["members"]
 
         except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
-            raise SwimError("Ping to " + url + " failed") from exc
+            raise SwimError(f"Ping to {url} failed") from exc
 
     # Ask `helper` to ping `target` for us
 
@@ -36,7 +38,7 @@ class SwimClient:
 
         try:
             response = requests.post(
-                helper + "/swim/ping-req",
+                f"{helper}/swim/ping-req",
                 json={"target": target},
                 timeout=2 * self.ping_timeout,
             )

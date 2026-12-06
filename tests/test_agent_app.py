@@ -41,8 +41,14 @@ def test_members_lists_self(client):
 
 
 def test_ping_merges_sender(client):
-    table = {"n2": {"incarnation": 1, "version": 1, "status": "alive",
-                    "worker": {"id": "n2"}}}
+    table = {
+        "n2": {
+            "incarnation": 1,
+            "version": 1,
+            "status": "alive",
+            "worker": {"id": "n2"},
+        }
+    }
     reply = client.post("/swim/ping", json={"members": table})
     assert reply.json()["from"] == "n1"
     assert "n2" in reply.json()["members"]

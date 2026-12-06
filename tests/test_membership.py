@@ -77,3 +77,16 @@ def test_table_includes_self_as_alive():
     table = m.table({"id": "n1"})
     assert table["n1"]["status"] == ALIVE
     assert table["n1"]["incarnation"] == 7
+
+
+def test_view_groups_by_status_including_self():
+    m = Membership("n1", incarnation=1)
+    m.merge({"n2": entry(5), "n3": entry(5, status=DEAD)}, source="n2")
+    assert m.view() == {"alive": ["n1", "n2"], "suspect": [], "dead": ["n3"]}
+
+
+def test_name_for_falls_back_to_url():
+    m = Membership("n1", incarnation=1)
+    assert m.name_for("http://n2") == "http://n2"
+    m.record_peer("http://n2", "n2")
+    assert m.name_for("http://n2") == "n2"

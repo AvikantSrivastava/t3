@@ -14,7 +14,7 @@ class ProxyUnavailable(ProxyRequestError):
 def check_proxy_ready(selected_proxy):
     try:
         response = requests.get(
-            selected_proxy + "/ready", timeout=(1, 2), allow_redirects=False
+            f"{selected_proxy}/ready", timeout=(1, 2), allow_redirects=False
         )
         return response.status_code == 200
     except requests.RequestException:
@@ -24,7 +24,7 @@ def check_proxy_ready(selected_proxy):
 def send_request(text, selected_proxy):
     try:
         response = requests.post(
-            selected_proxy + "/route",
+            f"{selected_proxy}/route",
             json={"text": text},
             timeout=(3, 150),
             allow_redirects=False,

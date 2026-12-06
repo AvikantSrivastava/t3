@@ -6,8 +6,12 @@ from t3.routing.domain.heuristic import NoEligibleWorker, select_worker
 
 def worker(id, model_type="small", processing=0, deferred=0, healthy=True):
     return {
-        "id": id, "model_type": model_type, "url": "http://x",
-        "healthy": healthy, "processing": processing, "deferred": deferred,
+        "id": id,
+        "model_type": model_type,
+        "url": "http://x",
+        "healthy": healthy,
+        "processing": processing,
+        "deferred": deferred,
         "observed_at": 0.0,
     }
 
@@ -38,8 +42,10 @@ def test_unknown_label():
 
 def test_route_request_uses_injected_ports():
     answer = route_request(
-        "hi", "proxy", WORKERS,
+        "hi",
+        "proxy",
+        WORKERS,
         classify=lambda text: "MEDIUM",
-        send=lambda text, w: w["id"] + ":" + text,
+        send=lambda text, w: f"{w['id']}:{text}",
     )
     assert answer == "idle:hi"

@@ -44,7 +44,7 @@ class CheckpointService:
             latest = self.store.latest(self.node_id, slot_id)
 
             if latest is None:
-                raise CheckpointNotFound("No checkpoint for slot " + str(slot_id))
+                raise CheckpointNotFound(f"No checkpoint for slot {slot_id}")
 
             filename = latest.filename
 

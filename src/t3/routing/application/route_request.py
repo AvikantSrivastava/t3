@@ -15,12 +15,12 @@ def route_request(
 
     label = classify(text)
 
-    logger.info("Query complexity: %s", label)
+    logger.info(f"Query complexity: {label}")
 
     selected_worker = select_worker(label, proxy_id, gossip_workers)
 
     logger.info(
-        "Selected worker %s (%s)", selected_worker["id"], selected_worker["model_type"]
+        f"Selected worker {selected_worker['id']} ({selected_worker['model_type']})"
     )
 
     return send(text, selected_worker)

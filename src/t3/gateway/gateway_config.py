@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 def required_env(name):
     value = os.getenv(name, "").strip()
     if not value:
-        raise ValueError("Missing environment variable: " + name)
+        raise ValueError(f"Missing environment variable: {name}")
     return value
 
 

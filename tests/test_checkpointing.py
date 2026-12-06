@@ -9,7 +9,6 @@ from t3.checkpointing.infrastructure.memory_store import InMemoryCheckpointStore
 
 
 class FakeSlots:
-
     def __init__(self):
         self.calls = []
 
@@ -29,8 +28,9 @@ def test_filename_is_safe():
 def test_checkpoint_then_restore_latest():
     slots = FakeSlots()
     times = iter([1.0, 2.0])
-    service = CheckpointService("n1", slots, InMemoryCheckpointStore(),
-                                clock=lambda: next(times))
+    service = CheckpointService(
+        "n1", slots, InMemoryCheckpointStore(), clock=lambda: next(times)
+    )
 
     service.checkpoint(0)
     second = service.checkpoint(0)

@@ -13,7 +13,7 @@ def required_env(name):
     value = os.getenv(name, "").strip()
 
     if not value:
-        raise ValueError("Missing environment variable: " + name)
+        raise ValueError(f"Missing environment variable: {name}")
 
     return value
 
@@ -45,7 +45,7 @@ def positive_seconds(name, default):
     value = float(os.getenv(name, str(default)))
 
     if not math.isfinite(value) or value <= 0:
-        raise ValueError(name + " must be a finite positive number")
+        raise ValueError(f"{name} must be a finite positive number")
 
     return value
 
@@ -60,7 +60,7 @@ def flag(name, default):
     if value in {"0", "false", "no", "off"}:
         return False
 
-    raise ValueError(name + " must be true or false")
+    raise ValueError(f"{name} must be true or false")
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,7 @@ import requests
 # exposes them through its /metrics endpoint.
 def collect_metrics(engine_url):
 
-    response = requests.get(engine_url + "/metrics", timeout=3)
+    response = requests.get(f"{engine_url}/metrics", timeout=3)
 
     response.raise_for_status()
 
