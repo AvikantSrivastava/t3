@@ -1,0 +1,58 @@
+name: t3-dev
+
+x-node-env: &node-env
+  PEER_ROUTER_URLS: http://node-1:9000,http://node-2:9000,http://node-3:9000
+  ALLOWED_ENGINE_URLS: http://node-1:8000,http://node-2:8000,http://node-3:8000
+  ROUTING_ENABLED: "false"
+  CHECKPOINTING_ENABLED: "false"
+  GOSSIP_INTERVAL_SECONDS: "1"
+  SUSPECT_TIMEOUT_SECONDS: "3"
+  LOG_LEVEL: INFO
+
+x-node: &node
+  build:
+    context: ..
+    dockerfile: Dockerfile
+    target: dev-node
+  image: t3-node:dev
+
+services:
+
+  node-1:
+    <<: *node
+    ports: ["19001:9000"]
+    environment:
+      <<: *node-env
+      NODE_ID: node-1
+      MODEL_TYPE: small
+      # Gossiped to peers, so must be reachable from them
+      ENGINE_URL: http://node-1:8000
+      ADVERTISE_URL: http://node-1:9000
+
+  node-2:
+    <<: *node
+    ports: ["19002:9000"]
+    environment:
+      <<: *node-env
+      NODE_ID: node-2
+      MODEL_TYPE: small
+      ENGINE_URL: http://node-2:8000
+      ADVERTISE_URL: http://node-2:9000
+
+  node-3:
+    <<: *node
+    ports: ["19003:9000"]
+    environment:
+      <<: *node-env
+      NODE_ID: node-3
+      MODEL_TYPE: large
+      ENGINE_URL: http://node-3:8000
+      ADVERTISE_URL: http://node-3:9000
+
+  bastion:
+    build:
+      context: ../dev/bastion
+    image: t3-bastion:dev
+    init: true
+    environment:
+      NODES: node-1 node-2 node-3
