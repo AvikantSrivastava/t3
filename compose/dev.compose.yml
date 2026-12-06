@@ -1,66 +1,61 @@
-# Local gossip test: 3 agents, each beside a fake llama.cpp engine.
+# Local gossip test: 3 nodes. Each node is one container running the
+# T3 agent (:9000) beside a fake llama.cpp engine (:8000), like a pod.
 # Routing and checkpointing are off, so no model or torch is needed.
 #
 #   docker compose -f compose/dev.compose.yml up --build -d
 #   curl -s localhost:19001/swim/members
-#   docker compose -f compose/dev.compose.yml stop agent-3    # suspect, then dead
-#   docker compose -f compose/dev.compose.yml start agent-3   # rejoins
+#   docker compose -f compose/dev.compose.yml stop node-3    # suspect, then dead
+#   docker compose -f compose/dev.compose.yml start node-3   # rejoins
 #   docker compose -f compose/dev.compose.yml down
 
 name: t3-dev
 
-x-agent-env: &agent-env
-  PEER_ROUTER_URLS: http://agent-1:9000,http://agent-2:9000,http://agent-3:9000
-  ALLOWED_ENGINE_URLS: http://engine-1:8000,http://engine-2:8000,http://engine-3:8000
+x-node-env: &node-env
+  PEER_ROUTER_URLS: http://node-1:9000,http://node-2:9000,http://node-3:9000
+  ALLOWED_ENGINE_URLS: http://node-1:8000,http://node-2:8000,http://node-3:8000
   ROUTING_ENABLED: "false"
   CHECKPOINTING_ENABLED: "false"
   GOSSIP_INTERVAL_SECONDS: "1"
   SUSPECT_TIMEOUT_SECONDS: "3"
   LOG_LEVEL: INFO
 
-x-engine: &engine
-  image: python:3.14-slim
-  command: ["python", "/fake_engine.py", "8000"]
-  volumes:
-    - ../dev/fake_engine.py:/fake_engine.py:ro
-
-x-agent: &agent
+x-node: &node
   build:
     context: ..
     dockerfile: Dockerfile
-  image: t3-agent:dev
+    target: dev-node
+  image: t3-node:dev
 
 services:
-  engine-1: *engine
-  engine-2: *engine
-  engine-3: *engine
 
-  agent-1:
-    <<: *agent
+  node-1:
+    <<: *node
     ports: ["19001:9000"]
     environment:
-      <<: *agent-env
+      <<: *node-env
       NODE_ID: node-1
       MODEL_TYPE: small
-      ENGINE_URL: http://engine-1:8000
-      ADVERTISE_URL: http://agent-1:9000
+      # Engine URL is gossiped to peers, so use the reachable name,
+      # not 127.0.0.1
+      ENGINE_URL: http://node-1:8000
+      ADVERTISE_URL: http://node-1:9000
 
-  agent-2:
-    <<: *agent
+  node-2:
+    <<: *node
     ports: ["19002:9000"]
     environment:
-      <<: *agent-env
+      <<: *node-env
       NODE_ID: node-2
       MODEL_TYPE: small
-      ENGINE_URL: http://engine-2:8000
-      ADVERTISE_URL: http://agent-2:9000
+      ENGINE_URL: http://node-2:8000
+      ADVERTISE_URL: http://node-2:9000
 
-  agent-3:
-    <<: *agent
+  node-3:
+    <<: *node
     ports: ["19003:9000"]
     environment:
-      <<: *agent-env
+      <<: *node-env
       NODE_ID: node-3
       MODEL_TYPE: large
-      ENGINE_URL: http://engine-3:8000
-      ADVERTISE_URL: http://agent-3:9000
+      ENGINE_URL: http://node-3:8000
+      ADVERTISE_URL: http://node-3:9000

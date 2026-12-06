@@ -1,4 +1,4 @@
-FROM python:3.14-slim
+FROM python:3.14-slim AS agent
 
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv
 
@@ -19,3 +19,16 @@ RUN uv sync --locked $EXTRAS
 
 EXPOSE 9000
 CMD ["t3-agent"]
+
+
+# Dev node: agent + fake llama.cpp engine in one container
+FROM agent AS dev-node
+
+COPY dev/fake_engine.py dev/node-entrypoint.sh /opt/t3/
+
+EXPOSE 8000
+CMD ["/opt/t3/node-entrypoint.sh"]
+
+
+# Default target: the agent alone
+FROM agent
