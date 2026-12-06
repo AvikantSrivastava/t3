@@ -1,0 +1,73 @@
+name: t3-cluster
+
+services:
+  node-1:
+    container_name: node-1-qwen3.6
+    image: ghcr.io/avikantsrivastava/llm-inference-engine/base
+    volumes:
+      - /data/models/Qwen3.6-36B:/models:Z
+    devices:
+      - /dev/dri
+      - /dev/kfd
+    entrypoint:
+      - /usr/local/bin/llama-server
+    command:
+      - -m
+      - /models/Qwen3.6-35B-A3B-UD-IQ1_M.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - -ngl
+      - "99"
+      - -c
+      - "8192"
+    ports:
+      - "${NODE1_PORT:-4001}:8000"
+  node-2:
+    container_name: node-2-qwen3.6
+    image: ghcr.io/avikantsrivastava/llm-inference-engine/base
+    volumes:
+      - /data/models/Qwen3.6-36B:/models:Z
+    devices:
+      - /dev/dri
+      - /dev/kfd
+    entrypoint:
+      - /usr/local/bin/llama-server
+    command:
+      - -m
+      - /models/Qwen3.6-35B-A3B-UD-IQ1_M.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - -ngl
+      - "99"
+      - -c
+      - "8192"
+    ports:
+      - "${NODE2_PORT:-4002}:8000"
+
+  node-3:
+    container_name: node-3-qwen3.6
+    image: ghcr.io/avikantsrivastava/llm-inference-engine/base
+    volumes:
+      - /data/models/Qwen3.6-36B:/models:Z
+    devices:
+      - /dev/dri
+      - /dev/kfd
+    entrypoint:
+      - /usr/local/bin/llama-server
+    command:
+      - -m
+      - /models/Qwen3.6-35B-A3B-UD-IQ1_M.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - -ngl
+      - "99"
+      - -c
+      - "8192"
+    ports:
+      - "${NODE3_PORT:-4003}:8000"
