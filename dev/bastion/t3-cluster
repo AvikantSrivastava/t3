@@ -1,0 +1,17 @@
+#!/bin/bash
+# Usage: t3-cluster [node...]   (default: $NODES)
+
+nodes=("$@")
+[ ${#nodes[@]} -eq 0 ] && read -ra nodes <<< "$NODES"
+
+for node in "${nodes[@]}"; do
+    body=$(curl -sf --max-time 2 "http://$node:${AGENT_PORT:-9000}/swim/members") \
+        || { echo "$node: UNREACHABLE"; continue; }
+
+    jq -r '
+        "\(.node_id) (inc \(.incarnation)): " +
+        ([.members | to_entries | sort_by(.key)[]
+          | "\(.key)=\(.value.status)\(if .value.worker.healthy then "" else "(engine down)" end)"]
+         | join("  "))
+    ' <<< "$body"
+done
