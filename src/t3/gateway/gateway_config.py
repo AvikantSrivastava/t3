@@ -1,5 +1,3 @@
-"""Read gateway deployment configuration once at startup."""
-
 import os
 from dataclasses import dataclass
 from urllib.parse import urlsplit

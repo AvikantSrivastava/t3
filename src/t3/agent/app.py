@@ -1,8 +1,3 @@
-"""Agent composition root: build the FastAPI app from the enabled capabilities.
-
-Run: python -m t3.agent (or uvicorn --factory t3.agent.app:create_app).
-"""
-
 from contextlib import asynccontextmanager
 from threading import Thread
 
@@ -35,7 +30,6 @@ def create_app(config=None):
         app.state.gossip = gossip
 
         if config.routing_enabled:
-            # Needs torch + transformers (the `routing` extra)
             from t3.routing.infrastructure.complexity_classifier import load_classifier
 
             load_classifier()
@@ -63,12 +57,10 @@ def create_app(config=None):
         openapi_url=None,
     )
 
-    # Process liveness only
     @app.get("/health")
     def health():
         return {"status": "alive"}
 
-    # Gossip: always on
     app.include_router(gossip_http.router)
 
     if config.routing_enabled:

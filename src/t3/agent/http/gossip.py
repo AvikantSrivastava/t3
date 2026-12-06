@@ -1,5 +1,3 @@
-"""SWIM endpoints, plus read-only views of membership for operators."""
-
 import logging
 from typing import Literal
 
@@ -38,9 +36,6 @@ class SwimPingReq(BaseModel):
     target: str
 
 
-# SWIM: merge the sender's table and reply with ours
-
-
 @router.post("/swim/ping")
 def swim_ping(message: SwimPing, request: Request, state: State):
 
@@ -54,9 +49,6 @@ def swim_ping(message: SwimPing, request: Request, state: State):
         raise HTTPException(status_code=422, detail="Malformed gossip table") from exc
 
     return {"from": state.proxy_id, "members": gossip.table()}
-
-
-# SWIM: ping a peer on behalf of another node
 
 
 @router.post("/swim/ping-req")
@@ -76,9 +68,6 @@ def swim_ping_req(message: SwimPingReq, request: Request, state: State):
     return {"ok": ok}
 
 
-# This agent's view of the cluster, with alive/suspect/dead status
-
-
 @router.get("/swim/members")
 def swim_members(request: Request, state: State):
 
@@ -95,10 +84,6 @@ def swim_members(request: Request, state: State):
 def local_worker(state: State):
 
     return state.local_worker()
-
-
-# Replace the worker snapshot by hand (the gossip loop overwrites it
-# on its next round)
 
 
 @router.put("/gossip")

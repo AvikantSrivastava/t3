@@ -1,10 +1,3 @@
-"""Classify query complexity with the "cnuland/llm-d-sc-complexity-v2" model.
-
-The model is loaded through Hugging Face Transformers and run in evaluation
-mode, so inference never updates its parameters. torch and transformers are
-imported lazily: install them with the `routing` extra.
-"""
-
 import time
 from threading import Lock
 

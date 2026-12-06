@@ -1,5 +1,3 @@
-"""Read agent configuration from the deployment environment."""
-
 import math
 import os
 from dataclasses import dataclass
@@ -65,7 +63,6 @@ def flag(name, default):
 
 @dataclass(frozen=True)
 class AgentConfig:
-    # Identity and the co-located inference engine
     node_id: str
     model_type: str
     url: str
@@ -73,14 +70,12 @@ class AgentConfig:
     metrics_interval: float
     metrics_max_age: float
 
-    # Gossip
     peer_router_urls: tuple
     gossip_interval: float
     gossip_fanout: int
     ping_timeout: float
     suspect_timeout: float
 
-    # Capabilities beyond gossip
     routing_enabled: bool
     checkpointing_enabled: bool
 
@@ -108,8 +103,7 @@ def load_config():
     if metrics_max_age <= metrics_interval:
         raise ValueError("Metrics max age must exceed polling interval")
 
-    # The same peer list can be given to every agent: our own advertised
-    # router URL, if set, is dropped so we never ping ourselves.
+    # Skip ourselves so all agents can share one peer list
     advertise_url = os.getenv("ADVERTISE_URL", "").strip()
     advertise_url = engine_address(advertise_url) if advertise_url else None
 

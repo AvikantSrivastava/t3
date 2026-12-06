@@ -1,5 +1,3 @@
-"""HTTP transport for SWIM ping and ping-req between peer routers."""
-
 import requests
 
 
@@ -11,8 +9,6 @@ class SwimClient:
     def __init__(self, ping_timeout):
 
         self.ping_timeout = ping_timeout
-
-    # Direct ping; returns (peer node_id, peer's membership table)
 
     def ping(self, url, members, sender):
 
@@ -31,8 +27,6 @@ class SwimClient:
 
         except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
             raise SwimError(f"Ping to {url} failed") from exc
-
-    # Ask `helper` to ping `target` for us
 
     def ping_req(self, helper, target):
 

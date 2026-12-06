@@ -1,5 +1,3 @@
-"""Query routing endpoints. Mounted only when ROUTING_ENABLED is true."""
-
 import logging
 
 from fastapi import APIRouter, HTTPException
@@ -17,9 +15,6 @@ router = APIRouter()
 
 class RouteInput(BaseModel):
     text: str = Field(min_length=1, max_length=65536)
-
-
-# Whether remote workers are available (used by the gateway)
 
 
 @router.get("/ready")

@@ -1,5 +1,3 @@
-"""HTTP communication with the existing peer-node application."""
-
 import requests
 
 

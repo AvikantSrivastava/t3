@@ -1,5 +1,3 @@
-"""Shared runtime state of one agent: its own worker and the gossiped fleet."""
-
 import time
 from threading import Event, Lock
 
@@ -25,8 +23,6 @@ class AgentState:
 
         self.stop = Event()
 
-    # Periodically update local worker metrics
-
     def refresh_metrics(self):
 
         while not self.stop.is_set():
@@ -39,8 +35,6 @@ class AgentState:
                 self.worker = worker
 
             self.stop.wait(self.config.metrics_interval)
-
-    # Retrieve current local worker metadata
 
     def local_worker(self):
 
@@ -56,8 +50,6 @@ class AgentState:
 
         return worker
 
-    # Check whether worker metrics are outdated
-
     def is_fresh(self, worker):
 
         observed_at = worker.get("observed_at")
@@ -68,8 +60,6 @@ class AgentState:
         age = time.time() - observed_at
 
         return -2 <= age <= self.config.metrics_max_age
-
-    # Receive updated gossip workers
 
     def replace_gossip_workers(self, gossip_workers):
 
@@ -88,8 +78,6 @@ class AgentState:
 
         with self.lock:
             self.gossip_workers = gossip_workers
-
-    # Retrieve workers with fresh metrics
 
     def routing_snapshot(self):
 

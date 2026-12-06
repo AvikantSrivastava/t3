@@ -1,10 +1,3 @@
-"""Client for llama.cpp server's slot API (KV-cache save/restore/erase).
-
-The server must run with `--slot-save-path DIR`; files are written there,
-on the engine's side. Share that directory with the agent (same pod volume)
-when checkpoints need to leave the node.
-"""
-
 import requests
 
 

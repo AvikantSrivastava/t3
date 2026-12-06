@@ -1,5 +1,3 @@
-"""Gateway controller. Run: uvicorn t3.gateway.main:app"""
-
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request

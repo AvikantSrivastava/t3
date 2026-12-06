@@ -1,11 +1,3 @@
-"""SWIM-style gossip loop.
-
-Each round, send our membership table to `fanout` random peers. A peer that
-doesn't answer is probed indirectly through other peers, then marked suspect,
-then dead after a timeout. The alive workers are handed to the node state for
-routing.
-"""
-
 import logging
 import random
 import time
@@ -35,8 +27,6 @@ class Gossip:
 
         self.membership.merge(table, source)
 
-    # Direct ping; the reply carries the peer's table
-
     def send_ping(self, url):
 
         try:
@@ -53,9 +43,6 @@ class Gossip:
         except SwimError, KeyError, TypeError:
             logger.debug(f"Ping {self.membership.name_for(url)} failed")
             return False
-
-    # Direct ping, then ask other peers to ping indirectly.
-    # Returns "direct", "indirect" or None.
 
     def probe(self, url):
 
@@ -123,8 +110,6 @@ class Gossip:
 
         logger.info(line)
 
-    # Give the router the workers we believe are alive
-
     def publish(self):
 
         workers = [self.state.local_worker()]
@@ -137,7 +122,6 @@ class Gossip:
 
     def run(self):
 
-        # Give peers started at the same moment time to start listening
         self.state.stop.wait(self.config.gossip_interval)
 
         while not self.state.stop.is_set():

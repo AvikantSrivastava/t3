@@ -1,5 +1,3 @@
-"""Select a ready peer in round-robin order and forward the query."""
-
 import logging
 from threading import Lock
 

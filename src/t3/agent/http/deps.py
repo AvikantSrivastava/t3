@@ -1,5 +1,3 @@
-"""FastAPI dependencies shared by the agent's routers."""
-
 from typing import Annotated
 
 from fastapi import Depends, Request

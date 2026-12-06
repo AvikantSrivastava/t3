@@ -1,5 +1,3 @@
-"""Process-local checkpoint catalog. Replace with a shared KV store adapter later."""
-
 from threading import Lock
 
 

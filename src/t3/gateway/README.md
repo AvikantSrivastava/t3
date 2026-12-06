@@ -6,7 +6,7 @@ Lives in `src/t3/gateway/`. Run from the repository root. No changes to the peer
 
 Use Python 3.14+. Install with `uv sync` (the gateway needs no `routing` extra). Set deployment environment variables as shown in `src/t3/gateway/.env.example`. The example is not automatically loaded. There is no authentication yet, for clients or between the gateway and agents: run it only on a private network. The gateway is a trusted internal baseline, not a public multi-tenant service.
 
-Start one gateway process: `uv run uvicorn t3.gateway.main:app --host 0.0.0.0 --port 7000`. The round-robin index is process-local. Peer Python services must be reachable on their configured router ports (example 9000), not llama-server ports (8000). Actual hostnames/ports depend on deployment.
+Start one gateway process: `uv run gateway` (`GATEWAY_PORT` defaults to 7000). The round-robin index is process-local. Peer Python services must be reachable on their configured router ports (example 9000), not llama-server ports (8000). Actual hostnames/ports depend on deployment.
 
 ```sh
 curl -X POST http://localhost:7000/query \

@@ -1,5 +1,3 @@
-"""Use case: create the local worker and refresh its load from the engine."""
-
 import logging
 import time
 

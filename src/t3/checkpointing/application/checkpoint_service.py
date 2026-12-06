@@ -1,5 +1,3 @@
-"""Use cases: checkpoint a slot's KV cache, and restore one into a slot."""
-
 import time
 
 from t3.checkpointing.domain.checkpoint import Checkpoint, checkpoint_filename

@@ -1,6 +1,3 @@
-"""The worker: one llama.cpp engine and its last observed load."""
-
-
 def create_worker(node_id, model_type, url):
 
     return {

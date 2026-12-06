@@ -1,9 +1,6 @@
 import requests
 
 
-# responsible for collecting metrics from the llama.cpp engine.
-# llama.cpp internally maintains these two metrics and
-# exposes them through its /metrics endpoint.
 def collect_metrics(engine_url):
 
     response = requests.get(f"{engine_url}/metrics", timeout=3)
@@ -15,10 +12,6 @@ def collect_metrics(engine_url):
     for line in response.text.splitlines():
         if line.startswith("llamacpp:requests_processing "):
             values = line.split()
-            # llama server returns something like
-            # llamacpp:requests_processing 2
-            # we are interested in the second part of the string
-            # which is the number of requests currently being processed
             metrics["processing"] = int(float(values[1]))
 
         elif line.startswith("llamacpp:requests_deferred "):

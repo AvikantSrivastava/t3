@@ -1,5 +1,3 @@
-"""Use case: classify a query, pick a worker, and return its answer."""
-
 import logging
 
 from t3.routing.domain.heuristic import select_worker

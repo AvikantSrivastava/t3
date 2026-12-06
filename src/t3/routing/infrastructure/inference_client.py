@@ -1,5 +1,3 @@
-"""Send a query to a worker's OpenAI-compatible llama.cpp endpoint."""
-
 import requests
 
 

@@ -1,5 +1,3 @@
-"""Port: where checkpoints are recorded. Adapters live in infrastructure/."""
-
 from typing import Protocol
 
 from t3.checkpointing.domain.checkpoint import Checkpoint

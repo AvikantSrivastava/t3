@@ -1,5 +1,3 @@
-"""KV-cache checkpoint endpoints. Mounted only when CHECKPOINTING_ENABLED is true."""
-
 from dataclasses import asdict
 
 from fastapi import APIRouter, HTTPException, Request
@@ -13,7 +11,6 @@ router = APIRouter(prefix="/checkpoints")
 
 
 class RestoreInput(BaseModel):
-    # Omit to restore this slot's latest checkpoint
     filename: str | None = Field(default=None, max_length=255)
 
 

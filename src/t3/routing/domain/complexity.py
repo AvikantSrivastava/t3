@@ -1,5 +1,3 @@
-"""Map a query's complexity label to the class of model that should serve it."""
-
 SMALL = "small"
 LARGE = "large"
 

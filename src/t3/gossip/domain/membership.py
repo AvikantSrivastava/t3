@@ -1,12 +1,3 @@
-"""SWIM membership: this node's view of which peers are alive, suspect or dead.
-
-Rules:
-- A newer incarnation replaces an entry outright.
-- Within one incarnation the newest version wins for metrics and the worst
-  status wins for liveness.
-- A node that hears it is suspected refutes by raising its own incarnation.
-"""
-
 import logging
 import time
 from threading import Lock
@@ -25,19 +16,15 @@ class Membership:
 
         self.node_id = node_id
 
-        # Start from the clock so a restarted node outranks its old entry
+        # A restarted node must outrank its old entry
         self.incarnation = int(time.time()) if incarnation is None else incarnation
         self.version = 0
 
-        # node_id -> {incarnation, version, status, worker, suspect_since}
         self.members = {}
 
-        # peer router URL -> node_id, learned from ping replies
         self.peer_ids = {}
 
         self.lock = Lock()
-
-    # Our view of the cluster, as sent to peers
 
     def table(self, own_worker):
 
@@ -74,15 +61,12 @@ class Membership:
         if status == SUSPECT:
             member["suspect_since"] = time.time() if now is None else now
 
-    # Combine a peer's table with ours. `source` is the node it came from,
-    # used only for logging how information spreads.
-
     def merge(self, table, source=None):
 
         with self.lock:
             for node_id, entry in table.items():
                 if node_id == self.node_id:
-                    # Someone suspects us: refute with a higher incarnation
+                    # Refute suspicion of ourselves
                     if (
                         entry["status"] != ALIVE
                         and entry["incarnation"] >= self.incarnation
@@ -118,7 +102,6 @@ class Membership:
                     )
 
                 if current is None or entry["incarnation"] > current["incarnation"]:
-                    # Status was already logged above; set it quietly
                     member = {
                         "incarnation": entry["incarnation"],
                         "version": entry["version"],
@@ -173,8 +156,6 @@ class Membership:
             if member is not None and member["status"] == ALIVE:
                 self._set_status(node_id, member, SUSPECT)
 
-    # Suspects that stayed silent too long are dead
-
     def expire_suspects(self, timeout, now=None):
 
         now = time.time() if now is None else now
@@ -186,8 +167,6 @@ class Membership:
                     and now - member["suspect_since"] > timeout
                 ):
                     self._set_status(node_id, member, DEAD)
-
-    # node_ids by status, ourselves included as alive
 
     def view(self):
 
