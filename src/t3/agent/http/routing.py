@@ -16,11 +16,11 @@ router = APIRouter()
 
 
 class RouteInput(BaseModel):
-
     text: str = Field(min_length=1, max_length=65536)
 
 
 # Whether remote workers are available (used by the gateway)
+
 
 @router.get("/ready")
 def ready(state: State):

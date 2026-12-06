@@ -23,14 +23,15 @@ def engine_address(url):
     url = url.rstrip("/")
     parsed = urlsplit(url)
 
-    if (parsed.scheme not in {"http", "https"}
-            or not parsed.hostname
-            or parsed.username
-            or parsed.password
-            or parsed.path
-            or parsed.query
-            or parsed.fragment):
-
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+    ):
         raise ValueError("Engine URL must be an HTTP(S) origin")
 
     if parsed.port == 0:
@@ -64,7 +65,6 @@ def flag(name, default):
 
 @dataclass(frozen=True)
 class AgentConfig:
-
     # Identity and the co-located inference engine
     node_id: str
     model_type: str
@@ -101,18 +101,12 @@ def load_config():
     for peer_url in required_env("ALLOWED_ENGINE_URLS").split(","):
         allowed_engine_urls.add(engine_address(peer_url.strip()))
 
-    metrics_interval = positive_seconds(
-        "METRICS_INTERVAL_SECONDS", 2
-    )
+    metrics_interval = positive_seconds("METRICS_INTERVAL_SECONDS", 2)
 
-    metrics_max_age = positive_seconds(
-        "METRICS_MAX_AGE_SECONDS", 10
-    )
+    metrics_max_age = positive_seconds("METRICS_MAX_AGE_SECONDS", 10)
 
     if metrics_max_age <= metrics_interval:
-        raise ValueError(
-            "Metrics max age must exceed polling interval"
-        )
+        raise ValueError("Metrics max age must exceed polling interval")
 
     # The same peer list can be given to every agent: our own advertised
     # router URL, if set, is dropped so we never ping ourselves.
@@ -146,5 +140,5 @@ def load_config():
         ping_timeout=positive_seconds("PING_TIMEOUT_SECONDS", 0.5),
         suspect_timeout=positive_seconds("SUSPECT_TIMEOUT_SECONDS", 3),
         routing_enabled=flag("ROUTING_ENABLED", True),
-        checkpointing_enabled=flag("CHECKPOINTING_ENABLED", False)
+        checkpointing_enabled=flag("CHECKPOINTING_ENABLED", False),
     )

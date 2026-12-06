@@ -1,10 +1,13 @@
 # Local gossip test: 3 agents, each beside a fake llama.cpp engine.
 # Routing and checkpointing are off, so no model or torch is needed.
 #
-#   docker compose up --build
+#   docker compose -f compose/dev.compose.yml up --build -d
 #   curl -s localhost:19001/swim/members
-#   docker compose stop agent-3     # watch it go suspect, then dead
-#   docker compose start agent-3    # rejoins with a higher incarnation
+#   docker compose -f compose/dev.compose.yml stop agent-3    # suspect, then dead
+#   docker compose -f compose/dev.compose.yml start agent-3   # rejoins
+#   docker compose -f compose/dev.compose.yml down
+
+name: t3-dev
 
 x-agent-env: &agent-env
   PEER_ROUTER_URLS: http://agent-1:9000,http://agent-2:9000,http://agent-3:9000
@@ -19,10 +22,12 @@ x-engine: &engine
   image: python:3.14-slim
   command: ["python", "/fake_engine.py", "8000"]
   volumes:
-    - ./dev/fake_engine.py:/fake_engine.py:ro
+    - ../dev/fake_engine.py:/fake_engine.py:ro
 
 x-agent: &agent
-  build: .
+  build:
+    context: ..
+    dockerfile: Dockerfile
   image: t3-agent:dev
 
 services:

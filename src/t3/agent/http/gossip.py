@@ -3,13 +3,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    StrictBool,
-    StrictInt
-)
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from t3.agent.http.deps import State
 
@@ -17,7 +11,6 @@ router = APIRouter()
 
 
 class WorkerMetadata(BaseModel):
-
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     id: str = Field(min_length=1, max_length=128)
@@ -30,21 +23,19 @@ class WorkerMetadata(BaseModel):
 
 
 class GossipSnapshot(BaseModel):
-
     gossip_workers: list[WorkerMetadata] = Field(max_length=256)
 
 
 class SwimPing(BaseModel):
-
     members: dict
 
 
 class SwimPingReq(BaseModel):
-
     target: str
 
 
 # SWIM: merge the sender's table and reply with ours
+
 
 @router.post("/swim/ping")
 def swim_ping(message: SwimPing, request: Request, state: State):
@@ -54,15 +45,13 @@ def swim_ping(message: SwimPing, request: Request, state: State):
     try:
         gossip.merge(message.members)
     except (KeyError, TypeError) as exc:
-        raise HTTPException(
-            status_code=422,
-            detail="Malformed gossip table"
-        ) from exc
+        raise HTTPException(status_code=422, detail="Malformed gossip table") from exc
 
     return {"from": state.proxy_id, "members": gossip.table()}
 
 
 # SWIM: ping a peer on behalf of another node
+
 
 @router.post("/swim/ping-req")
 def swim_ping_req(message: SwimPingReq, request: Request, state: State):
@@ -75,6 +64,7 @@ def swim_ping_req(message: SwimPingReq, request: Request, state: State):
 
 # This agent's view of the cluster, with alive/suspect/dead status
 
+
 @router.get("/swim/members")
 def swim_members(request: Request, state: State):
 
@@ -83,7 +73,7 @@ def swim_members(request: Request, state: State):
     return {
         "node_id": state.proxy_id,
         "incarnation": gossip.membership.incarnation,
-        "members": gossip.table()
+        "members": gossip.table(),
     }
 
 
@@ -95,6 +85,7 @@ def local_worker(state: State):
 
 # Replace the worker snapshot by hand (the gossip loop overwrites it
 # on its next round)
+
 
 @router.put("/gossip")
 def update_gossip(snapshot: GossipSnapshot, state: State):

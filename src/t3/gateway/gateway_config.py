@@ -1,4 +1,5 @@
 """Read gateway deployment configuration once at startup."""
+
 import os
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -14,10 +15,17 @@ def required_env(name):
 def proxy_address(url):
     url = url.strip().rstrip("/")
     parsed = urlsplit(url)
-    if (parsed.scheme not in {"http", "https"} or not parsed.hostname
-            or parsed.username or parsed.password or parsed.path
-            or parsed.query or parsed.fragment or parsed.port == 0
-            or any(char.isspace() for char in url)):
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+        or parsed.port == 0
+        or any(char.isspace() for char in url)
+    ):
         raise ValueError("Proxy URL must be an HTTP(S) origin")
     return url
 

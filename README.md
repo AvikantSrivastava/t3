@@ -36,11 +36,17 @@ uv run uvicorn t3.gateway.main:app --port 7000
 uv run pytest -q
 ```
 
-Try gossip locally with 3 agents and fake engines:
+Build the agent image:
 
 ```sh
-docker compose up --build -d
+docker build -t t3-agent:latest .
+```
+
+Try gossip locally with 3 agents and fake engines (`compose/dev.compose.yml`):
+
+```sh
+docker compose -f compose/dev.compose.yml up --build -d
 curl -s localhost:19001/swim/members
-docker compose stop agent-3     # goes suspect, then dead
-docker compose down
+docker compose -f compose/dev.compose.yml stop agent-3   # goes suspect, then dead
+docker compose -f compose/dev.compose.yml down
 ```

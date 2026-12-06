@@ -4,7 +4,6 @@ from threading import Lock
 
 
 class InMemoryCheckpointStore:
-
     def __init__(self):
 
         self._checkpoints = []
@@ -19,7 +18,8 @@ class InMemoryCheckpointStore:
 
         with self._lock:
             matches = [
-                c for c in self._checkpoints
+                c
+                for c in self._checkpoints
                 if c.node_id == node_id and c.slot_id == slot_id
             ]
 

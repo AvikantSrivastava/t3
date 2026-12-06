@@ -21,15 +21,12 @@ RANK = {ALIVE: 0, SUSPECT: 1, DEAD: 2}
 
 
 class Membership:
-
     def __init__(self, node_id, incarnation=None):
 
         self.node_id = node_id
 
         # Start from the clock so a restarted node outranks its old entry
-        self.incarnation = (
-            int(time.time()) if incarnation is None else incarnation
-        )
+        self.incarnation = int(time.time()) if incarnation is None else incarnation
         self.version = 0
 
         # node_id -> {incarnation, version, status, worker, suspect_since}
@@ -45,13 +42,12 @@ class Membership:
     def table(self, own_worker):
 
         with self.lock:
-
             table = {
                 node_id: {
                     "incarnation": m["incarnation"],
                     "version": m["version"],
                     "status": m["status"],
-                    "worker": m["worker"]
+                    "worker": m["worker"],
                 }
                 for node_id, m in self.members.items()
             }
@@ -60,7 +56,7 @@ class Membership:
                 "incarnation": self.incarnation,
                 "version": self.version,
                 "status": ALIVE,
-                "worker": own_worker
+                "worker": own_worker,
             }
 
         return table
@@ -80,29 +76,26 @@ class Membership:
     def merge(self, table):
 
         with self.lock:
-
             for node_id, entry in table.items():
-
                 if node_id == self.node_id:
-
                     # Someone suspects us: refute with a higher incarnation
-                    if (entry["status"] != ALIVE
-                            and entry["incarnation"] >= self.incarnation):
+                    if (
+                        entry["status"] != ALIVE
+                        and entry["incarnation"] >= self.incarnation
+                    ):
                         self.incarnation = entry["incarnation"] + 1
 
                     continue
 
                 current = self.members.get(node_id)
 
-                if (current is None
-                        or entry["incarnation"] > current["incarnation"]):
-
+                if current is None or entry["incarnation"] > current["incarnation"]:
                     member = {
                         "incarnation": entry["incarnation"],
                         "version": entry["version"],
                         "status": ALIVE,
                         "worker": entry["worker"],
-                        "suspect_since": None
+                        "suspect_since": None,
                     }
 
                     self._set_status(node_id, member, entry["status"])
@@ -151,8 +144,10 @@ class Membership:
 
         with self.lock:
             for node_id, member in self.members.items():
-                if (member["status"] == SUSPECT
-                        and now - member["suspect_since"] > timeout):
+                if (
+                    member["status"] == SUSPECT
+                    and now - member["suspect_since"] > timeout
+                ):
                     self._set_status(node_id, member, DEAD)
 
     def alive_workers(self):

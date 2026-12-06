@@ -10,7 +10,7 @@ def main():
 
     logging.basicConfig(
         level=os.getenv("LOG_LEVEL", "INFO").upper(),
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
 
     uvicorn.run(
@@ -18,7 +18,7 @@ def main():
         factory=True,
         host=os.getenv("AGENT_HOST", "0.0.0.0"),
         port=int(os.getenv("AGENT_PORT", "9000")),
-        log_config=None
+        log_config=None,
     )
 
 

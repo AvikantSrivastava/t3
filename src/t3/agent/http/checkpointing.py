@@ -13,7 +13,6 @@ router = APIRouter(prefix="/checkpoints")
 
 
 class RestoreInput(BaseModel):
-
     # Omit to restore this slot's latest checkpoint
     filename: str | None = Field(default=None, max_length=255)
 
@@ -38,12 +37,7 @@ def checkpoint_slot(slot_id: int, request: Request, state: State):
 
 
 @router.post("/slots/{slot_id}/restore")
-def restore_slot(
-    slot_id: int,
-    payload: RestoreInput,
-    request: Request,
-    state: State
-):
+def restore_slot(slot_id: int, payload: RestoreInput, request: Request, state: State):
 
     try:
         return request.app.state.checkpoints.restore(slot_id, payload.filename)

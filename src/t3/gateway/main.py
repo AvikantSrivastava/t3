@@ -1,4 +1,5 @@
 """Gateway controller. Run: uvicorn t3.gateway.main:app"""
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -21,8 +22,13 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="T3 gateway", lifespan=lifespan,
-              docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(
+    title="T3 gateway",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 
 
 @app.get("/health")

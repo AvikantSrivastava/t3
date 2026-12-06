@@ -16,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 
 class Gossip:
-
     def __init__(self, state, membership=None, client=None):
 
         self.state = state
@@ -40,7 +39,6 @@ class Gossip:
     def send_ping(self, url):
 
         try:
-
             peer_id, members = self.client.ping(url, self.table())
 
             self.membership.record_peer(url, peer_id)
@@ -49,8 +47,7 @@ class Gossip:
 
             return True
 
-        except (SwimError, KeyError, TypeError):
-
+        except SwimError, KeyError, TypeError:
             return False
 
     # Direct ping, then ask other peers to ping indirectly
@@ -62,10 +59,7 @@ class Gossip:
 
         others = [p for p in self.config.peer_router_urls if p != url]
 
-        helpers = random.sample(
-            others,
-            min(self.config.gossip_fanout, len(others))
-        )
+        helpers = random.sample(others, min(self.config.gossip_fanout, len(others)))
 
         return any(self.client.ping_req(helper, url) for helper in helpers)
 
@@ -74,15 +68,10 @@ class Gossip:
         self.membership.start_round()
 
         peers = [
-            p for p in self.config.peer_router_urls
-            if not self.membership.is_dead(p)
+            p for p in self.config.peer_router_urls if not self.membership.is_dead(p)
         ]
 
-        for url in random.sample(
-            peers,
-            min(self.config.gossip_fanout, len(peers))
-        ):
-
+        for url in random.sample(peers, min(self.config.gossip_fanout, len(peers))):
             if not self.probe(url):
                 self.membership.suspect(url)
 
@@ -105,7 +94,6 @@ class Gossip:
     def run(self):
 
         while not self.state.stop.is_set():
-
             try:
                 self.tick()
             except Exception:

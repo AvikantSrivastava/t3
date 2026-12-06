@@ -10,7 +10,6 @@ class CheckpointNotFound(LookupError):
 
 
 class CheckpointService:
-
     def __init__(self, node_id, slots, store, clock=time.time):
 
         self.node_id = node_id
@@ -32,7 +31,7 @@ class CheckpointService:
             filename=filename,
             n_tokens=int(result.get("n_saved", 0)),
             n_bytes=int(result.get("n_written", 0)),
-            created_at=created_at
+            created_at=created_at,
         )
 
         self.store.add(checkpoint)
@@ -42,13 +41,10 @@ class CheckpointService:
     def restore(self, slot_id, filename=None):
 
         if filename is None:
-
             latest = self.store.latest(self.node_id, slot_id)
 
             if latest is None:
-                raise CheckpointNotFound(
-                    "No checkpoint for slot " + str(slot_id)
-                )
+                raise CheckpointNotFound("No checkpoint for slot " + str(slot_id))
 
             filename = latest.filename
 

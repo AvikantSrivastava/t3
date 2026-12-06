@@ -6,23 +6,18 @@ from threading import Event, Lock
 from t3.agent.config import engine_address
 from t3.routing.application.worker_metrics import (
     initialize_worker,
-    update_worker_metrics
+    update_worker_metrics,
 )
 
 
 class AgentState:
-
     def __init__(self, config):
 
         self.config = config
 
         self.proxy_id = config.node_id
 
-        self.worker = initialize_worker(
-            config.node_id,
-            config.model_type,
-            config.url
-        )
+        self.worker = initialize_worker(config.node_id, config.model_type, config.url)
 
         self.gossip_workers = []
 
@@ -35,7 +30,6 @@ class AgentState:
     def refresh_metrics(self):
 
         while not self.stop.is_set():
-
             with self.lock:
                 worker = self.worker.copy()
 
@@ -54,7 +48,6 @@ class AgentState:
             worker = self.worker.copy()
 
         if not self.is_fresh(worker):
-
             worker["healthy"] = False
 
             worker["processing"] = None
@@ -83,7 +76,6 @@ class AgentState:
         ids = set()
 
         for worker in gossip_workers:
-
             worker["url"] = engine_address(worker["url"])
 
             if worker["url"] not in self.config.allowed_engine_urls:
@@ -102,9 +94,6 @@ class AgentState:
     def routing_snapshot(self):
 
         with self.lock:
-
             return [
-                worker.copy()
-                for worker in self.gossip_workers
-                if self.is_fresh(worker)
+                worker.copy() for worker in self.gossip_workers if self.is_fresh(worker)
             ]

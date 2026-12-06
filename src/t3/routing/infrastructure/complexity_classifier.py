@@ -20,20 +20,14 @@ def load_classifier():
     global _tokenizer, _model
 
     with _load_lock:
-
         if _model is not None:
             return
 
-        from transformers import (
-            AutoModelForSequenceClassification,
-            AutoTokenizer
-        )
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
         tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
 
-        model = AutoModelForSequenceClassification.from_pretrained(
-            MODEL_NAME
-        )
+        model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME)
 
         model.eval()
 
@@ -46,12 +40,7 @@ def classify_query(text):
 
     load_classifier()
 
-    inputs = _tokenizer(
-        text,
-        return_tensors="pt",
-        truncation=True,
-        padding=True
-    )
+    inputs = _tokenizer(text, return_tensors="pt", truncation=True, padding=True)
 
     with torch.inference_mode():
         outputs = _model(**inputs)
@@ -62,9 +51,7 @@ def classify_query(text):
 
 
 if __name__ == "__main__":
-
     while True:
-
         text = input("Enter query: ")
 
         if text.lower() == "exit":

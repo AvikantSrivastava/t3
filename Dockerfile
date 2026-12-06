@@ -1,6 +1,7 @@
-# T3 agent image. Gossip-only by default; build with
-#   --build-arg EXTRAS="--extra routing"
-# to include the routing classifier (torch + transformers).
+# T3 agent image. Gossip-only by default:
+#   docker build -t t3-agent:latest .
+# Include the routing classifier (torch + transformers) with:
+#   docker build -t t3-agent:routing --build-arg EXTRAS="--extra routing" .
 FROM python:3.14-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv

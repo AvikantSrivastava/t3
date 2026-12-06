@@ -36,9 +36,8 @@ def create_app(config=None):
 
         if config.routing_enabled:
             # Needs torch + transformers (the `routing` extra)
-            from t3.routing.infrastructure.complexity_classifier import (
-                load_classifier
-            )
+            from t3.routing.infrastructure.complexity_classifier import load_classifier
+
             load_classifier()
 
         if config.checkpointing_enabled:
@@ -46,7 +45,7 @@ def create_app(config=None):
 
         threads = [
             start_thread(state.refresh_metrics, "local-metrics"),
-            start_thread(gossip.run, "gossip")
+            start_thread(gossip.run, "gossip"),
         ]
 
         try:
@@ -61,7 +60,7 @@ def create_app(config=None):
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
-        openapi_url=None
+        openapi_url=None,
     )
 
     # Process liveness only
@@ -74,10 +73,12 @@ def create_app(config=None):
 
     if config.routing_enabled:
         from t3.agent.http import routing as routing_http
+
         app.include_router(routing_http.router)
 
     if config.checkpointing_enabled:
         from t3.agent.http import checkpointing as checkpointing_http
+
         app.include_router(checkpointing_http.router)
 
     return app
@@ -85,16 +86,10 @@ def create_app(config=None):
 
 def build_checkpoint_service(config):
 
-    from t3.checkpointing.application.checkpoint_service import (
-        CheckpointService
-    )
+    from t3.checkpointing.application.checkpoint_service import CheckpointService
     from t3.checkpointing.infrastructure.llama_slots import LlamaSlotClient
-    from t3.checkpointing.infrastructure.memory_store import (
-        InMemoryCheckpointStore
-    )
+    from t3.checkpointing.infrastructure.memory_store import InMemoryCheckpointStore
 
     return CheckpointService(
-        config.node_id,
-        LlamaSlotClient(config.url),
-        InMemoryCheckpointStore()
+        config.node_id, LlamaSlotClient(config.url), InMemoryCheckpointStore()
     )

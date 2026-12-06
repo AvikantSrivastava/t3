@@ -13,7 +13,6 @@ class SlotRequestError(RuntimeError):
 
 
 class LlamaSlotClient:
-
     def __init__(self, engine_url, timeout=60):
 
         self.engine_url = engine_url
@@ -22,12 +21,8 @@ class LlamaSlotClient:
     def _call(self, method, path, **kwargs):
 
         try:
-
             response = requests.request(
-                method,
-                self.engine_url + path,
-                timeout=self.timeout,
-                **kwargs
+                method, self.engine_url + path, timeout=self.timeout, **kwargs
             )
 
             response.raise_for_status()
@@ -35,7 +30,6 @@ class LlamaSlotClient:
             return response.json()
 
         except (requests.RequestException, ValueError) as exc:
-
             raise SlotRequestError(
                 method + " " + path + " failed on the engine"
             ) from exc
@@ -50,7 +44,7 @@ class LlamaSlotClient:
             "POST",
             "/slots/{}".format(int(slot_id)),
             params={"action": "save"},
-            json={"filename": filename}
+            json={"filename": filename},
         )
 
     def restore(self, slot_id, filename):
@@ -59,13 +53,11 @@ class LlamaSlotClient:
             "POST",
             "/slots/{}".format(int(slot_id)),
             params={"action": "restore"},
-            json={"filename": filename}
+            json={"filename": filename},
         )
 
     def erase(self, slot_id):
 
         return self._call(
-            "POST",
-            "/slots/{}".format(int(slot_id)),
-            params={"action": "erase"}
+            "POST", "/slots/{}".format(int(slot_id)), params={"action": "erase"}
         )

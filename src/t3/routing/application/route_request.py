@@ -10,11 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def route_request(
-    text,
-    proxy_id,
-    gossip_workers,
-    classify=classify_query,
-    send=send_request
+    text, proxy_id, gossip_workers, classify=classify_query, send=send_request
 ):
 
     label = classify(text)
@@ -24,9 +20,7 @@ def route_request(
     selected_worker = select_worker(label, proxy_id, gossip_workers)
 
     logger.info(
-        "Selected worker %s (%s)",
-        selected_worker["id"],
-        selected_worker["model_type"]
+        "Selected worker %s (%s)", selected_worker["id"], selected_worker["model_type"]
     )
 
     return send(text, selected_worker)

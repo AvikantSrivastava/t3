@@ -10,5 +10,5 @@ def create_worker(node_id, model_type, url):
         "healthy": None,
         "processing": None,
         "deferred": None,
-        "observed_at": None
+        "observed_at": None,
     }

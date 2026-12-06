@@ -36,7 +36,10 @@ src/t3/
   gateway/          separate gateway service
 dev/                fake_engine.py: stdlib stand-in for llama-server
 tests/              pytest
-compose.yaml        3 agents + 3 fake engines, gossip only
+Dockerfile          t3-agent image (gossip-only; --build-arg EXTRAS="--extra routing" for routing)
+compose/
+  dev.compose.yml   3 agents + 3 fake engines, gossip only
+  prod.compose.yml  production deployment (empty for now)
 ```
 
 Where future work goes:
@@ -94,15 +97,27 @@ uv add --optional routing <pkg>   # routing-only dependency
 uv add --dev <pkg>         # dev tool
 ```
 
+Agent image:
+
+```sh
+docker build -t t3-agent:latest .                                  # gossip-only
+docker build -t t3-agent:routing --build-arg EXTRAS="--extra routing" .
+```
+
 Gossip cluster test (podman or docker):
 
 ```sh
-docker compose up --build -d
+alias dc='docker compose -f compose/dev.compose.yml'
+dc up --build -d
 curl -s localhost:19001/swim/members
-docker compose stop agent-3    # suspect within ~1s, dead after SUSPECT_TIMEOUT
-docker compose start agent-3   # rejoins with a higher incarnation
-docker compose down
+dc stop agent-3    # suspect within ~1s, dead after SUSPECT_TIMEOUT
+dc start agent-3   # rejoins with a higher incarnation
+dc down
 ```
+
+With rootless podman, `docker run -p` on the default (pasta) network may
+reset connections to published ports; use `--network bridge`. Compose
+already uses a bridge network.
 
 Python 3.14+ (`.python-version` pins 3.14).
 

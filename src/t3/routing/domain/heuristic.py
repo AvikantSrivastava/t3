@@ -17,7 +17,6 @@ def select_worker(label, proxy_id, gossip_workers):
     candidates = []
 
     for worker in gossip_workers:
-
         # A node never acts as both proxy and worker for the same request
         if worker["id"] == proxy_id:
             continue
@@ -37,7 +36,4 @@ def select_worker(label, proxy_id, gossip_workers):
         raise NoEligibleWorker("No eligible workers available")
 
     # Least busy wins; ties go to the first candidate
-    return min(
-        candidates,
-        key=lambda worker: worker["processing"] + worker["deferred"]
-    )
+    return min(candidates, key=lambda worker: worker["processing"] + worker["deferred"])

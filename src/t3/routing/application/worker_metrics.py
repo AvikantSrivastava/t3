@@ -21,7 +21,6 @@ def update_worker_metrics(worker):
     worker = worker.copy()
 
     try:
-
         metrics = collect_metrics(worker["url"])
 
         worker["processing"] = metrics["processing"]
@@ -30,11 +29,8 @@ def update_worker_metrics(worker):
 
         worker["healthy"] = True
 
-    except (requests.RequestException, ValueError):
-
-        logger.warning(
-            "Metrics unavailable for %s", worker["id"]
-        )
+    except requests.RequestException, ValueError:
+        logger.warning("Metrics unavailable for %s", worker["id"])
 
         worker["processing"] = None
 

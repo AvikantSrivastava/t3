@@ -1,4 +1,5 @@
 """HTTP communication with the existing peer-node application."""
+
 import requests
 
 
@@ -13,8 +14,7 @@ class ProxyUnavailable(ProxyRequestError):
 def check_proxy_ready(selected_proxy):
     try:
         response = requests.get(
-            selected_proxy + "/ready",
-            timeout=(1, 2), allow_redirects=False
+            selected_proxy + "/ready", timeout=(1, 2), allow_redirects=False
         )
         return response.status_code == 200
     except requests.RequestException:
@@ -26,7 +26,8 @@ def send_request(text, selected_proxy):
         response = requests.post(
             selected_proxy + "/route",
             json={"text": text},
-            timeout=(3, 150), allow_redirects=False
+            timeout=(3, 150),
+            allow_redirects=False,
         )
         if response.status_code == 503:
             raise ProxyUnavailable("Selected proxy has no eligible worker")

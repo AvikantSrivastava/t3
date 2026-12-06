@@ -11,18 +11,9 @@ def send_request(text, selected_worker):
 
     url = selected_worker["url"] + "/v1/chat/completions"
 
-    payload = {
-        "messages": [
-            {
-                "role": "user",
-                "content": text
-            }
-        ],
-        "stream": False
-    }
+    payload = {"messages": [{"role": "user", "content": text}], "stream": False}
 
     try:
-
         response = requests.post(url, json=payload, timeout=120)
 
         response.raise_for_status()
@@ -34,9 +25,8 @@ def send_request(text, selected_worker):
         ValueError,
         KeyError,
         IndexError,
-        TypeError
+        TypeError,
     ) as exc:
-
         raise WorkerRequestError(
             "Inference failed on worker " + selected_worker["id"]
         ) from exc
