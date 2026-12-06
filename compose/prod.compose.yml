@@ -1,3 +1,0 @@
-# Production deployment of the T3 agent. Empty for now.
-#
-#   docker compose -f compose/prod.compose.yml up -d

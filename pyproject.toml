@@ -14,7 +14,10 @@ dependencies = [
 ]
 
 [project.scripts]
-t3-agent = "t3.agent.__main__:main"
+agent = "t3.cli:agent"
+gossip = "t3.cli:gossip"
+gateway = "t3.cli:gateway"
+fake-engine = "t3.cli:fake_engine"
 
 [project.optional-dependencies]
 # Agents with ROUTING_ENABLED run the complexity classifier.

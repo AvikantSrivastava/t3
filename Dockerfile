@@ -18,17 +18,16 @@ COPY src ./src
 RUN uv sync --locked $EXTRAS
 
 EXPOSE 9000
-CMD ["t3-agent"]
+CMD ["agent"]
 
 
-# Dev node: agent + fake llama.cpp engine in one container
 FROM agent AS dev-node
 
-COPY dev/fake_engine.py dev/node-entrypoint.sh /opt/t3/
+COPY dev/node-entrypoint.sh /opt/t3/
 
 EXPOSE 8000
 CMD ["/opt/t3/node-entrypoint.sh"]
 
 
-# Default target: the agent alone
+# Default target
 FROM agent

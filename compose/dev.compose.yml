@@ -1,13 +1,3 @@
-# Local gossip test: 3 nodes. Each node is one container running the
-# T3 agent (:9000) beside a fake llama.cpp engine (:8000), like a pod.
-# Routing and checkpointing are off, so no model or torch is needed.
-#
-#   docker compose -f compose/dev.compose.yml up --build -d
-#   curl -s localhost:19001/swim/members
-#   docker compose -f compose/dev.compose.yml stop node-3    # suspect, then dead
-#   docker compose -f compose/dev.compose.yml start node-3   # rejoins
-#   docker compose -f compose/dev.compose.yml down
-
 name: t3-dev
 
 x-node-env: &node-env
@@ -35,8 +25,7 @@ services:
       <<: *node-env
       NODE_ID: node-1
       MODEL_TYPE: small
-      # Engine URL is gossiped to peers, so use the reachable name,
-      # not 127.0.0.1
+      # Gossiped to peers, so must be reachable from them
       ENGINE_URL: http://node-1:8000
       ADVERTISE_URL: http://node-1:9000
 
@@ -59,3 +48,11 @@ services:
       MODEL_TYPE: large
       ENGINE_URL: http://node-3:8000
       ADVERTISE_URL: http://node-3:9000
+
+  bastion:
+    build:
+      context: ../dev/bastion
+    image: t3-bastion:dev
+    init: true
+    environment:
+      NODES: node-1 node-2 node-3
