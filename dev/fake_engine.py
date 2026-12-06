@@ -24,10 +24,11 @@ class FakeEngine(BaseHTTPRequestHandler):
     def do_GET(self):
 
         if self.path == "/metrics":
+            processing, deferred = random.randint(0, 3), random.randint(0, 2)
             self._send(200, (
-                "llamacpp:requests_processing {}\n"
-                "llamacpp:requests_deferred {}\n"
-            ).format(random.randint(0, 3), random.randint(0, 2)), "text/plain")
+                f"llamacpp:requests_processing {processing}\n"
+                f"llamacpp:requests_deferred {deferred}\n"
+            ), "text/plain")
 
         elif self.path == "/health":
             self._send(200, json.dumps({"status": "ok"}))
@@ -44,7 +45,7 @@ class FakeEngine(BaseHTTPRequestHandler):
             text = body["messages"][-1]["content"]
             self._send(200, json.dumps({
                 "choices": [{"message": {"role": "assistant",
-                                         "content": "echo: " + text}}]
+                                         "content": f"echo: {text}"}}]
             }))
 
         else:
