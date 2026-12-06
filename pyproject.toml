@@ -1,0 +1,38 @@
+[project]
+name = "t3"
+version = "0.1.0"
+description = "Talk of the Token: peer-to-peer LLM routing with SWIM gossip"
+readme = "README.md"
+license-files = ["LICENSE"]
+authors = [{ name = "Avikant Srivastava" }]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "pydantic>=2.10,<3",
+    "requests>=2.32.4,<3",
+    "uvicorn>=0.30,<1",
+]
+
+[project.scripts]
+t3-agent = "t3.agent.__main__:main"
+
+[project.optional-dependencies]
+# Agents with ROUTING_ENABLED run the complexity classifier.
+# Gossip-only agents and the gateway do not need it.
+routing = [
+    "torch",
+    "transformers",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2",
+    "pytest",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

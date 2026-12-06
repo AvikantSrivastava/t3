@@ -1,0 +1,100 @@
+"""Agent composition root: build the FastAPI app from the enabled capabilities.
+
+Run: python -m t3.agent (or uvicorn --factory t3.agent.app:create_app).
+"""
+
+from contextlib import asynccontextmanager
+from threading import Thread
+
+from fastapi import FastAPI
+
+from t3.agent.config import load_config
+from t3.agent.http import gossip as gossip_http
+from t3.agent.state import AgentState
+from t3.gossip.application.gossip_service import Gossip
+
+
+def start_thread(target, name):
+
+    thread = Thread(target=target, daemon=True, name=name)
+    thread.start()
+    return thread
+
+
+def create_app(config=None):
+
+    config = config or load_config()
+
+    @asynccontextmanager
+    async def lifespan(app):
+
+        state = AgentState(config)
+        app.state.agent = state
+
+        gossip = Gossip(state)
+        app.state.gossip = gossip
+
+        if config.routing_enabled:
+            # Needs torch + transformers (the `routing` extra)
+            from t3.routing.infrastructure.complexity_classifier import (
+                load_classifier
+            )
+            load_classifier()
+
+        if config.checkpointing_enabled:
+            app.state.checkpoints = build_checkpoint_service(config)
+
+        threads = [
+            start_thread(state.refresh_metrics, "local-metrics"),
+            start_thread(gossip.run, "gossip")
+        ]
+
+        try:
+            yield
+        finally:
+            state.stop.set()
+            for thread in threads:
+                thread.join(timeout=8)
+
+    app = FastAPI(
+        title="T3 agent " + config.node_id,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None
+    )
+
+    # Process liveness only
+    @app.get("/health")
+    def health():
+        return {"status": "alive"}
+
+    # Gossip: always on
+    app.include_router(gossip_http.router)
+
+    if config.routing_enabled:
+        from t3.agent.http import routing as routing_http
+        app.include_router(routing_http.router)
+
+    if config.checkpointing_enabled:
+        from t3.agent.http import checkpointing as checkpointing_http
+        app.include_router(checkpointing_http.router)
+
+    return app
+
+
+def build_checkpoint_service(config):
+
+    from t3.checkpointing.application.checkpoint_service import (
+        CheckpointService
+    )
+    from t3.checkpointing.infrastructure.llama_slots import LlamaSlotClient
+    from t3.checkpointing.infrastructure.memory_store import (
+        InMemoryCheckpointStore
+    )
+
+    return CheckpointService(
+        config.node_id,
+        LlamaSlotClient(config.url),
+        InMemoryCheckpointStore()
+    )
