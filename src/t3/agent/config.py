@@ -79,6 +79,9 @@ class AgentConfig:
     routing_enabled: bool
     checkpointing_enabled: bool
 
+    # This agent's own router URL, gossiped so peers can find it
+    advertise_url: str | None = None
+
 
 def load_config():
 
@@ -135,4 +138,5 @@ def load_config():
         suspect_timeout=positive_seconds("SUSPECT_TIMEOUT_SECONDS", 3),
         routing_enabled=flag("ROUTING_ENABLED", True),
         checkpointing_enabled=flag("CHECKPOINTING_ENABLED", False),
+        advertise_url=advertise_url,
     )

@@ -1,3 +1,4 @@
+import logging
 import time
 from threading import Event, Lock
 
@@ -6,6 +7,8 @@ from t3.routing.application.worker_metrics import (
     initialize_worker,
     update_worker_metrics,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class AgentState:
@@ -64,20 +67,27 @@ class AgentState:
     def replace_gossip_workers(self, gossip_workers):
 
         ids = set()
+        allowed = []
 
         for worker in gossip_workers:
             worker["url"] = engine_address(worker["url"])
 
+            # Skip, not reject: one unlisted node must not block routing to the rest
             if worker["url"] not in self.config.allowed_engine_urls:
-                raise ValueError("Worker URL is not configured")
+                logger.warning(
+                    f"Not routing to {worker['id']}:"
+                    f" {worker['url']} is not in ALLOWED_ENGINE_URLS"
+                )
+                continue
 
             if worker["id"] in ids:
                 raise ValueError("Duplicate worker ID")
 
             ids.add(worker["id"])
+            allowed.append(worker)
 
         with self.lock:
-            self.gossip_workers = gossip_workers
+            self.gossip_workers = allowed
 
     def routing_snapshot(self):
 
