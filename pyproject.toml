@@ -18,6 +18,7 @@ agent = "t3.cli:agent"
 gossip = "t3.cli:gossip"
 gateway = "t3.cli:gateway"
 fake-engine = "t3.cli:fake_engine"
+chatter = "t3.cli:chatter"
 
 [project.optional-dependencies]
 # Agents with ROUTING_ENABLED run the complexity classifier.
@@ -29,6 +30,7 @@ routing = [
 
 [dependency-groups]
 dev = [
+    "datasets>=5.2.0",
     "httpx2",
     "pytest",
 ]
