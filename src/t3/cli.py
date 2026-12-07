@@ -69,4 +69,11 @@ def fake_engine():
     )
     args = parser.parse_args()
 
-    serve_engine(args.host, args.port)
+    serve_engine(args.host, args.port, args.slot_save_path, args.parallel)
+
+
+def chatter():
+
+    from t3.devtools.chatter import main
+
+    main()
