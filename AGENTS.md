@@ -49,10 +49,12 @@ Where future work goes:
 - Semantic and hybrid routing: `routing/domain/semantic.py` and a hybrid policy
   beside `heuristic.py` (heuristics filter, semantics rank). Embedding models or
   vector lookups go in `routing/infrastructure/`.
-- Shipping checkpoints to a shared KV store: a new `CheckpointStore` adapter in
-  `checkpointing/infrastructure/` (the port is `checkpointing/domain/store.py`;
-  `InMemoryCheckpointStore` is the placeholder). Periodic checkpointing is an
-  application-layer loop started from `agent/app.py`.
+- Checkpoint storage: the `BlobStore` port is in `checkpointing/domain/store.py`
+  (`HttpBlobStore` when `BLOB_STORE_URL` is set, otherwise `InMemoryBlobStore`).
+  Each node and slot has one blob, `<node>-slot<N>.bin`, overwritten by every
+  checkpoint, so there is no index: a restarted node restores its own name and
+  a failover peer restores the dead node's. Periodic checkpointing (and restore
+  at boot) is an application-layer loop started from `agent/app.py`.
 - Anything other agents must know about (e.g. which prefixes a node has cached)
   travels in the gossiped worker dict.
 
@@ -96,6 +98,7 @@ uv run agent              # agent; config from env, AGENT_PORT default 9000
 uv run gossip             # agent with routing + checkpointing off
 uv run gateway            # gateway; GATEWAY_PORT default 7000
 uv run fake-engine --port 8201                     # llama.cpp stand-in
+uv run chatter --hf-dataset tatsu-lab/alpaca --nodes localhost:4001 localhost:4002  # load test; --help
 uv run --env-file dev/env/node-1.env gossip        # local node 1 (see dev/env/)
 uv add <pkg>               # runtime dependency
 uv add --optional routing <pkg>   # routing-only dependency
@@ -125,7 +128,21 @@ docker compose -f compose/dev.compose.yml down
 ```
 
 The `bastion` service (`dev/bastion/`) sits on the cluster network; its `NODES`
-env lists the nodes `t3-cluster` queries, so update it when adding nodes.
+env lists the nodes `t3-cluster` queries, so update it when adding nodes. It
+also runs the dev blob store (`blob-server`, `:8080`, files in the `blobs`
+volume at `/var/lib/t3/blobs`) that agents ship checkpoints to.
+
+Checkpoint round trip from the bastion (`compose/dev-inference.compose.yml`
+works the same against real llama-server):
+
+```sh
+curl -s node-1:8000/v1/chat/completions -d '{"messages":[{"role":"user","content":"hi"}]}'
+curl -s node-1:9000/checkpoints/slots | jq            # engine slot state
+curl -s -X POST node-1:9000/checkpoints/slots/0 | jq  # save slot 0, ship blob
+curl -s localhost:8080/blobs | jq                     # blobs on the bastion
+curl -s -X POST node-2:9000/checkpoints/slots/0/restore \
+     -H 'content-type: application/json' -d '{"node": "node-1"}'   # {} = own; "slot" picks the source slot
+```
 
 Each agent logs one `round N | probed ... | view alive= suspect= dead=` line
 per round, plus membership events: `X joined`, `Learned of X via Y`
@@ -142,9 +159,12 @@ Python 3.14+ (`.python-version` pins 3.14).
 ## Conventions and gotchas
 
 - Workers are plain dicts:
-  `{id, model_type, url, healthy, processing, deferred, observed_at}`. This is
+  `{id, model_type, url, healthy, processing, deferred, engine_metrics,
+  observed_at}`. This is
   also the wire format between nodes, validated by `WorkerMetadata` in
   `agent/http/gossip.py`. Keep those in sync when you change the shape.
+  `engine_metrics` holds every `llamacpp:` metric (prefix stripped, NaN
+  dropped); `GET /cluster/metrics` on any agent returns all nodes' copies.
 - `model_type` is `"small"` or `"large"`; the label mapping lives in
   `routing/domain/complexity.py`.
 - The classifier loads lazily. Importing `t3` must not require torch, so keep
@@ -163,7 +183,12 @@ Python 3.14+ (`.python-version` pins 3.14).
   check; it stops a peer from redirecting queries to arbitrary hosts.
 - `PEER_ROUTER_URLS` can be the same list for every agent; `ADVERTISE_URL`
   (the agent's own router URL) is filtered out so it never pings itself.
-- Checkpointing needs llama-server started with `--slot-save-path DIR`.
+- Checkpointing needs llama-server started with `--slot-save-path DIR`, and the
+  agent must see the same directory as `SLOT_SAVE_PATH` (default
+  `/var/lib/t3/slots`): it reads the saved file to ship it and writes fetched
+  blobs there before a restore. In Kubernetes that is a shared volume in the
+  pod. Blob names come from `blob_name()`, which keeps only `[A-Za-z0-9_-]` of
+  the node id, so a request cannot point at another path.
 - Configuration comes only from environment variables (`agent/config.py`,
   `gateway/gateway_config.py`). Never commit secrets or `.env` files.
 - The gateway never retries a dispatched `POST /route`, because inference may
