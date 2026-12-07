@@ -1,7 +1,11 @@
-FROM alpine:3
+FROM fedora:45
 
-RUN apk add --no-cache bash curl jq
+RUN dnf install -y bash curl jq python3 procps-ng iputils bind-utils iproute which \
+    && dnf clean all
 
-COPY t3-cluster /usr/local/bin/t3-cluster
+COPY t3-cluster blob-server /usr/local/bin/
 
-CMD ["tail", "-f", "/dev/null"]
+# Dev blob store for KV-cache checkpoints
+ENV BLOB_DIR=/var/lib/t3/blobs BLOB_PORT=8080
+EXPOSE 8080
+CMD ["blob-server"]
