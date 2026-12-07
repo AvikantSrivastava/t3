@@ -20,6 +20,7 @@ class WorkerMetadata(BaseModel):
     healthy: StrictBool | None
     processing: StrictInt | None = Field(ge=0)
     deferred: StrictInt | None = Field(ge=0)
+    engine_metrics: dict[str, float] | None = Field(default=None, max_length=128)
     observed_at: float | None = Field(ge=0)
 
 

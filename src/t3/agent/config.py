@@ -79,6 +79,11 @@ class AgentConfig:
     routing_enabled: bool
     checkpointing_enabled: bool
 
+    # The engine's --slot-save-path, shared with the agent inside the pod
+    slot_save_path: str = "/var/lib/t3/slots"
+    # Where checkpoint blobs are shipped; unset keeps them in memory
+    blob_store_url: str | None = None
+
 
 def load_config():
 
@@ -121,6 +126,9 @@ def load_config():
     if gossip_fanout < 1:
         raise ValueError("GOSSIP_FANOUT must be at least 1")
 
+    blob_store_url = os.getenv("BLOB_STORE_URL", "").strip()
+    blob_store_url = engine_address(blob_store_url) if blob_store_url else None
+
     return AgentConfig(
         node_id=node_id,
         model_type=model_type,
@@ -135,4 +143,6 @@ def load_config():
         suspect_timeout=positive_seconds("SUSPECT_TIMEOUT_SECONDS", 3),
         routing_enabled=flag("ROUTING_ENABLED", True),
         checkpointing_enabled=flag("CHECKPOINTING_ENABLED", False),
+        slot_save_path=os.getenv("SLOT_SAVE_PATH", "").strip() or "/var/lib/t3/slots",
+        blob_store_url=blob_store_url,
     )
