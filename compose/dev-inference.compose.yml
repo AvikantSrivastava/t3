@@ -31,6 +31,9 @@ x-node: &node
     - "99"
     - -c
     - "8192"
+    # One slot (id 0) with the full context, so every request and checkpoint uses slot 0
+    - -np
+    - "1"
 
 services:
 
