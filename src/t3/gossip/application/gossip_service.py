@@ -15,7 +15,9 @@ class Gossip:
         self.config = state.config
         self.node_id = state.config.node_id
 
-        self.membership = membership or Membership(self.node_id)
+        self.membership = membership or Membership(
+            self.node_id, router_url=self.config.advertise_url
+        )
 
         self.client = client or SwimClient(self.config.ping_timeout)
 
@@ -26,6 +28,10 @@ class Gossip:
     def merge(self, table, source=None):
 
         self.membership.merge(table, source)
+
+    def peer_urls(self):
+
+        return self.membership.peer_urls(self.config.peer_router_urls)
 
     def send_ping(self, url):
 
@@ -49,7 +55,7 @@ class Gossip:
         if self.send_ping(url):
             return "direct"
 
-        others = [p for p in self.config.peer_router_urls if p != url]
+        others = [p for p in self.peer_urls() if p != url]
 
         helpers = random.sample(others, min(self.config.gossip_fanout, len(others)))
 
@@ -68,9 +74,7 @@ class Gossip:
 
         round_no = self.membership.start_round()
 
-        peers = [
-            p for p in self.config.peer_router_urls if not self.membership.is_dead(p)
-        ]
+        peers = self.peer_urls()
 
         probed = []
 
