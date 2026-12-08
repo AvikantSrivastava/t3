@@ -83,3 +83,10 @@ def chatter():
     from t3.devtools.chatter import main
 
     main()
+
+
+def kvbench():
+
+    from t3.devtools.kvbench import main
+
+    main()
