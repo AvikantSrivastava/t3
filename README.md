@@ -45,6 +45,23 @@ uv run --env-file dev/env/node-3.env gossip
 
 Check a node's view: `curl -s localhost:9201/swim/members`
 
+## Test routing locally
+
+Runs fake engines, routing agents (real complexity classifier) and a gateway
+as local processes. Needs `uv sync --extra routing`.
+
+```sh
+uv run local-cluster --demo   # start, send sample queries, print the routing, stop
+uv run local-cluster          # keep running; Ctrl-C to stop
+curl -s localhost:7100/query -H 'Content-Type: application/json' -d '{"text":"What is Kafka?"}'
+```
+
+Default is 2 small + 2 large nodes (`--small N --large N`). The gateway's
+answer shows the decision: `complexity`, the `proxy` agent that classified the
+query and the `worker` (and `model_type`) whose engine answered. Agents never
+route to their own engine, so keep at least 2 nodes of each model type. Logs
+are one file per process; the path is printed at startup.
+
 ## Docker cluster
 
 3 nodes (agent + fake engine each) and a debug `bastion`.

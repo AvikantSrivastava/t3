@@ -32,5 +32,4 @@ class GatewayRouter:
         selected_proxy = self.select_proxy()
         logger.info(f"Selected proxy: {selected_proxy}")
         # No automatic retry after dispatch: inference may already be running.
-        answer = send_request(text, selected_proxy)
-        return answer
+        return send_request(text, selected_proxy)

@@ -41,11 +41,13 @@ def test_unknown_label():
 
 
 def test_route_request_uses_injected_ports():
-    answer = route_request(
+    result = route_request(
         "hi",
         "proxy",
         WORKERS,
-        classify=lambda text: "MEDIUM",
+        classify=lambda text: "medium",
         send=lambda text, w: f"{w['id']}:{text}",
     )
-    assert answer == "idle:hi"
+    assert result.answer == "idle:hi"
+    assert result.complexity == "MEDIUM"
+    assert (result.worker, result.model_type) == ("idle", "small")
