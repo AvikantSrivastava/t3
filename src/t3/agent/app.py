@@ -36,7 +36,7 @@ def create_app(config=None, classify=None, send=None):
             from t3.routing.infrastructure.inference_client import send_request
 
             if classify is None:
-                complexity_classifier.load_classifier()
+                complexity_classifier.load_classifier(config.classifier_model)
 
             app.state.classify = classify or complexity_classifier.classify_query
             app.state.send = send or send_request

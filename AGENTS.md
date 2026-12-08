@@ -147,6 +147,9 @@ Python 3.14+ (`.python-version` pins 3.14).
   `agent/http/gossip.py`. Keep those in sync when you change the shape.
 - `model_type` is `"small"` or `"large"`; the label mapping lives in
   `routing/domain/complexity.py`.
+- `CLASSIFIER_MODEL` (agent env) picks the Hugging Face complexity classifier;
+  default `cnuland/llm-d-sc-complexity-v2`. Its labels must all be keys in
+  `routing/domain/complexity.py`, or the agent refuses to start.
 - The classifier loads lazily. Importing `t3` must not require torch, so keep
   `torch`/`transformers` imports inside functions.
 - Gossip statuses are the strings `alive`, `suspect`, `dead`. Membership merge

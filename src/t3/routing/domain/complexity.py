@@ -10,6 +10,8 @@ _MODEL_TYPE_BY_LABEL = {
     "REASONING": LARGE,
 }
 
+LABELS = frozenset(_MODEL_TYPE_BY_LABEL)
+
 
 def required_model_type(label):
 

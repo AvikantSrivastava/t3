@@ -56,6 +56,10 @@ uv run local-cluster          # keep running; Ctrl-C to stop
 curl -s localhost:7100/query -H 'Content-Type: application/json' -d '{"text":"What is Kafka?"}'
 ```
 
+To try another complexity classifier, set `CLASSIFIER_MODEL` (any Hugging Face
+model whose labels are SIMPLE, MEDIUM, COMPLEX, REASONING):
+`CLASSIFIER_MODEL=some-org/model uv run --extra routing local-cluster --demo`.
+
 Default is 2 small + 2 large nodes (`--small N --large N`). The gateway's
 answer shows the decision: `complexity`, the `proxy` agent that classified the
 query and the `worker` (and `model_type`) whose engine answered. Agents never

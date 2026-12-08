@@ -1,6 +1,8 @@
 import time
 from threading import Lock
 
+from t3.routing.domain.complexity import LABELS
+
 MODEL_NAME = "cnuland/llm-d-sc-complexity-v2"
 
 _tokenizer = None
@@ -8,7 +10,7 @@ _model = None
 _load_lock = Lock()
 
 
-def load_classifier():
+def load_classifier(model_name=MODEL_NAME):
 
     global _tokenizer, _model
 
@@ -18,9 +20,17 @@ def load_classifier():
 
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-        tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+        tokenizer = AutoTokenizer.from_pretrained(model_name)
 
-        model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME)
+        model = AutoModelForSequenceClassification.from_pretrained(model_name)
+
+        # Fail at startup, not on every query, if the model speaks other labels
+        unknown = {str(l).upper() for l in model.config.id2label.values()} - LABELS
+        if unknown:
+            raise ValueError(
+                f"Classifier {model_name} has labels the router cannot map:"
+                f" {sorted(unknown)}; update routing/domain/complexity.py"
+            )
 
         model.eval()
 
