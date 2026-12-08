@@ -67,6 +67,12 @@ def fake_engine():
     parser.add_argument(
         "--port", type=int, default=int(os.getenv("ENGINE_PORT", "8000"))
     )
+    parser.add_argument(
+        "--slot-save-path",
+        default=os.getenv("SLOT_SAVE_PATH", "/var/lib/t3/slots"),
+        help="Directory for slot save files, like llama-server's",
+    )
+    parser.add_argument("--parallel", type=int, default=4, help="Number of slots")
     args = parser.parse_args()
 
     serve_engine(args.host, args.port, args.slot_save_path, args.parallel)
