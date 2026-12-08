@@ -25,6 +25,8 @@ def update_worker_metrics(worker):
 
         worker["deferred"] = metrics["deferred"]
 
+        worker["engine_metrics"] = metrics["engine"]
+
         worker["healthy"] = True
 
     except requests.RequestException, ValueError:
@@ -33,6 +35,8 @@ def update_worker_metrics(worker):
         worker["processing"] = None
 
         worker["deferred"] = None
+
+        worker["engine_metrics"] = None
 
         worker["healthy"] = False
 
