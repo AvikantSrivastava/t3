@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from t3.routing.domain.complexity import MODEL_TYPES
+from t3.routing.infrastructure.complexity_classifier import MODEL_NAME
 
 
 def required_env(name):
@@ -79,6 +80,8 @@ class AgentConfig:
     routing_enabled: bool
     checkpointing_enabled: bool
 
+    classifier_model: str = MODEL_NAME
+
     # This agent's own router URL, gossiped so peers can find it
     advertise_url: str | None = None
 
@@ -138,5 +141,6 @@ def load_config():
         suspect_timeout=positive_seconds("SUSPECT_TIMEOUT_SECONDS", 3),
         routing_enabled=flag("ROUTING_ENABLED", True),
         checkpointing_enabled=flag("CHECKPOINTING_ENABLED", False),
+        classifier_model=os.getenv("CLASSIFIER_MODEL", "").strip() or MODEL_NAME,
         advertise_url=advertise_url,
     )

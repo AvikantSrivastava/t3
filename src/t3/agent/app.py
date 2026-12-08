@@ -16,7 +16,9 @@ def start_thread(target, name):
     return thread
 
 
-def create_app(config=None):
+def create_app(config=None, classify=None, send=None):
+    """classify(text) -> label and send(text, worker) -> answer replace the
+    Hugging Face classifier and the engine client, e.g. in tests."""
 
     config = config or load_config()
 
@@ -30,9 +32,14 @@ def create_app(config=None):
         app.state.gossip = gossip
 
         if config.routing_enabled:
-            from t3.routing.infrastructure.complexity_classifier import load_classifier
+            from t3.routing.infrastructure import complexity_classifier
+            from t3.routing.infrastructure.inference_client import send_request
 
-            load_classifier()
+            if classify is None:
+                complexity_classifier.load_classifier(config.classifier_model)
+
+            app.state.classify = classify or complexity_classifier.classify_query
+            app.state.send = send or send_request
 
         if config.checkpointing_enabled:
             app.state.checkpoints = build_checkpoint_service(config)

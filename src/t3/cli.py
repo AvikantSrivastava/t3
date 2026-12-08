@@ -67,6 +67,23 @@ def fake_engine():
     parser.add_argument(
         "--port", type=int, default=int(os.getenv("ENGINE_PORT", "8000"))
     )
+    parser.add_argument(
+        "--name", help="shown in every answer (default: $NODE_ID $MODEL_TYPE)"
+    )
     args = parser.parse_args()
 
-    serve_engine(args.host, args.port)
+    serve_engine(args.host, args.port, args.name)
+
+
+def chatter():
+
+    from t3.devtools.chatter import main
+
+    main()
+
+
+def local_cluster():
+
+    from t3.devtools.local_cluster import main
+
+    main()

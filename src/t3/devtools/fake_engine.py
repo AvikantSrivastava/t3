@@ -1,4 +1,5 @@
 import json
+import os
 import random
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -47,7 +48,7 @@ class FakeEngine(BaseHTTPRequestHandler):
                             {
                                 "message": {
                                     "role": "assistant",
-                                    "content": f"echo: {text}",
+                                    "content": f"[{self.server.name}] echo: {text}",
                                 }
                             }
                         ]
@@ -62,7 +63,21 @@ class FakeEngine(BaseHTTPRequestHandler):
         pass
 
 
-def serve(host, port):
+def make_server(host, port, name=None):
 
-    print(f"Fake llama.cpp engine on http://{host}:{port}", flush=True)
-    ThreadingHTTPServer((host, port), FakeEngine).serve_forever()
+    # The name goes into every answer, so you can see which engine replied
+    if name is None:
+        node_id = os.getenv("NODE_ID", f"engine-{port}")
+        model_type = os.getenv("MODEL_TYPE")
+        name = f"{node_id} {model_type}" if model_type else node_id
+
+    server = ThreadingHTTPServer((host, port), FakeEngine)
+    server.name = name
+    return server
+
+
+def serve(host, port, name=None):
+
+    server = make_server(host, port, name)
+    print(f"Fake llama.cpp engine {server.name} on http://{host}:{port}", flush=True)
+    server.serve_forever()
