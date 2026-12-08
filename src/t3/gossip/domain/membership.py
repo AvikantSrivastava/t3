@@ -12,9 +12,12 @@ RANK = {ALIVE: 0, SUSPECT: 1, DEAD: 2}
 
 
 class Membership:
-    def __init__(self, node_id, incarnation=None):
+    def __init__(self, node_id, incarnation=None, router_url=None):
 
         self.node_id = node_id
+
+        # Advertised to peers so they can reach us without configuration
+        self.router_url = router_url
 
         # A restarted node must outrank its old entry
         self.incarnation = int(time.time()) if incarnation is None else incarnation
@@ -35,6 +38,7 @@ class Membership:
                     "version": m["version"],
                     "status": m["status"],
                     "worker": m["worker"],
+                    "router_url": m["router_url"],
                 }
                 for node_id, m in self.members.items()
             }
@@ -44,6 +48,7 @@ class Membership:
                 "version": self.version,
                 "status": ALIVE,
                 "worker": own_worker,
+                "router_url": self.router_url,
             }
 
         return table
@@ -107,8 +112,12 @@ class Membership:
                         "version": entry["version"],
                         "status": entry["status"],
                         "worker": entry["worker"],
+                        "router_url": entry.get("router_url"),
                         "suspect_since": None,
                     }
+
+                    if member["router_url"]:
+                        self.peer_ids[member["router_url"]] = node_id
 
                     if entry["status"] == SUSPECT:
                         member["suspect_since"] = time.time()
@@ -131,11 +140,24 @@ class Membership:
         with self.lock:
             self.peer_ids[url] = node_id
 
+    def _is_dead(self, url):
+
+        member = self.members.get(self.peer_ids.get(url))
+        return member is not None and member["status"] == DEAD
+
     def is_dead(self, url):
 
         with self.lock:
-            member = self.members.get(self.peer_ids.get(url))
-            return member is not None and member["status"] == DEAD
+            return self._is_dead(url)
+
+    def peer_urls(self, seeds):
+
+        # Seeds plus every member we have heard of, minus ourselves and the dead
+        with self.lock:
+            urls = set(seeds)
+            urls.update(m["router_url"] for m in self.members.values() if m["router_url"])
+            urls.discard(self.router_url)
+            return sorted(url for url in urls if not self._is_dead(url))
 
     def name_for(self, url):
 
