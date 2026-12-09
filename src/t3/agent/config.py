@@ -7,6 +7,7 @@ from t3.routing.domain.complexity import MODEL_TYPES
 from t3.routing.infrastructure.complexity_classifier import MODEL_NAME
 
 DEFAULT_SLOT_SAVE_PATH = "/var/lib/t3/slots"
+DEFAULT_BLOB_STORE_BUCKET = "kv-cache"
 
 
 def required_env(name):
@@ -102,6 +103,8 @@ class AgentConfig:
     advertise_url: str | None = None
     slot_save_path: str = DEFAULT_SLOT_SAVE_PATH
     blob_store_url: str | None = None
+    blob_store_bucket: str = DEFAULT_BLOB_STORE_BUCKET
+    checkpoint_interval: float = 30
 
 
 def load_config():
@@ -148,4 +151,6 @@ def load_config():
         advertise_url=advertise_url,
         slot_save_path=optional_env("SLOT_SAVE_PATH", DEFAULT_SLOT_SAVE_PATH),
         blob_store_url=optional_origin("BLOB_STORE_URL"),
+        blob_store_bucket=optional_env("BLOB_STORE_BUCKET", DEFAULT_BLOB_STORE_BUCKET),
+        checkpoint_interval=positive_seconds("CHECKPOINT_INTERVAL_SECONDS", 30),
     )

@@ -9,6 +9,8 @@ from t3.agent.http import gossip as gossip_http
 from t3.agent.state import AgentState
 from t3.gossip.application.gossip_service import Gossip
 
+CHECKPOINT_SLOT_ID = 0
+
 
 def start_thread(target, name):
 
@@ -40,13 +42,27 @@ def create_app(config=None, classify=None, send=None):
             app.state.classify = classify or complexity_classifier.classify_query
             app.state.send = send or send_request
 
-        if config.checkpointing_enabled:
-            app.state.checkpoints = build_checkpoint_service(config)
-
         threads = [
             start_thread(state.refresh_metrics, "local-metrics"),
             start_thread(gossip.run, "gossip"),
         ]
+
+        if config.checkpointing_enabled:
+            from t3.checkpointing.application.periodic_checkpoints import (
+                run_periodic_checkpoints,
+            )
+
+            service = build_checkpoint_service(config)
+            app.state.checkpoints = service
+
+            threads.append(
+                start_thread(
+                    lambda: run_periodic_checkpoints(
+                        service, CHECKPOINT_SLOT_ID, config.checkpoint_interval, state.stop
+                    ),
+                    "checkpoints",
+                )
+            )
 
         try:
             yield
@@ -86,15 +102,15 @@ def create_app(config=None, classify=None, send=None):
 def build_checkpoint_service(config):
 
     from t3.checkpointing.application.checkpoint_service import CheckpointService
-    from t3.checkpointing.infrastructure.http_blob_store import HttpBlobStore
     from t3.checkpointing.infrastructure.llama_slots import LlamaSlotClient
     from t3.checkpointing.infrastructure.memory_store import InMemoryBlobStore
 
-    blob_store = (
-        HttpBlobStore(config.blob_store_url)
-        if config.blob_store_url
-        else InMemoryBlobStore()
-    )
+    if config.blob_store_url:
+        from t3.checkpointing.infrastructure.s3_blob_store import S3BlobStore
+
+        blob_store = S3BlobStore(config.blob_store_url, config.blob_store_bucket)
+    else:
+        blob_store = InMemoryBlobStore()
 
     return CheckpointService(
         config.node_id,
