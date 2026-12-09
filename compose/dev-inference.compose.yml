@@ -1,8 +1,8 @@
 name: t3-inference
 
 x-node-env: &node-env
-  PEER_ROUTER_URLS: http://node-1:9000,http://node-2:9000,http://node-3:9000
-  ALLOWED_ENGINE_URLS: http://node-1:8000,http://node-2:8000,http://node-3:8000
+  PEER_ROUTER_URLS: http://node-1:9000,http://node-2:9000,http://node-3:9000,http://node-4:9000,http://node-5:9000,http://node-6:9000
+  ALLOWED_ENGINE_URLS: http://node-1:8000,http://node-2:8000,http://node-3:8000,http://node-4:8000,http://node-5:8000,http://node-6:8000
   MODEL_TYPE: large
   ROUTING_ENABLED: "false"
   CHECKPOINTING_ENABLED: "true"
@@ -37,8 +37,22 @@ x-node: &node
     - -ngl
     - "99"
     - -c
-    - "8192"
+    - "32768"
     # One slot (id 0) with the full context, so every request and checkpoint uses slot 0
+    - -np
+    - "1"
+
+x-small-node: &small-node
+  <<: *node
+  volumes:
+    - /data/models/Qwen3.5-9B:/models:Z
+  command:
+    - -m
+    - /models/Qwen3.5-9B-Q4_K_M.gguf
+    - -ngl
+    - "99"
+    - -c
+    - "32768"
     - -np
     - "1"
 
@@ -72,6 +86,36 @@ services:
       ENGINE_URL: http://node-3:8000
       ADVERTISE_URL: http://node-3:9000
 
+  node-4:
+    <<: *small-node
+    ports: ["4004:8000", "19004:9000"]
+    environment:
+      <<: *node-env
+      NODE_ID: node-4
+      MODEL_TYPE: small
+      ENGINE_URL: http://node-4:8000
+      ADVERTISE_URL: http://node-4:9000
+
+  node-5:
+    <<: *small-node
+    ports: ["4005:8000", "19005:9000"]
+    environment:
+      <<: *node-env
+      NODE_ID: node-5
+      MODEL_TYPE: small
+      ENGINE_URL: http://node-5:8000
+      ADVERTISE_URL: http://node-5:9000
+
+  node-6:
+    <<: *small-node
+    ports: ["4006:8000", "19006:9000"]
+    environment:
+      <<: *node-env
+      NODE_ID: node-6
+      MODEL_TYPE: small
+      ENGINE_URL: http://node-6:8000
+      ADVERTISE_URL: http://node-6:9000
+
   blobstore:
     image: versity/versitygw:latest
     environment:
@@ -80,7 +124,7 @@ services:
       VGW_BACKEND: posix
       VGW_BACKEND_ARG: /data
     volumes:
-      - blobs:/data
+      - /data/t3-blobs:/data
 
   bastion:
     build:
@@ -88,9 +132,6 @@ services:
     image: t3-bastion:dev
     init: true
     environment:
-      NODES: node-1 node-2 node-3
+      NODES: node-1 node-2 node-3 node-4 node-5 node-6
     volumes:
-      - blobs:/var/lib/t3/blobs:ro
-
-volumes:
-  blobs:
+      - /data/t3-blobs:/var/lib/t3/blobs:ro
