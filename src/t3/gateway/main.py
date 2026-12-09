@@ -41,10 +41,10 @@ def query(payload: QueryInput, request: Request):
         raise HTTPException(status_code=422, detail="Query must not be blank")
 
     try:
-        answer = request.app.state.gateway_router.route_request(text)
+        result = request.app.state.gateway_router.route_request(text)
     except ProxyUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ProxyRequestError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    return {"answer": answer}
+    return result

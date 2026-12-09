@@ -18,6 +18,9 @@ x-node: &node
     target: dev-node
   image: t3-node:dev
 
+# Model type per node (small or large), e.g. NODE3_MODEL_TYPE=small docker compose ...
+# Keep at least 2 nodes of each type: an agent never routes to its own engine.
+
 services:
 
   node-1:
@@ -26,7 +29,7 @@ services:
     environment:
       <<: *node-env
       NODE_ID: node-1
-      MODEL_TYPE: small
+      MODEL_TYPE: ${NODE1_MODEL_TYPE:-small}
       # Gossiped to peers, so must be reachable from them
       ENGINE_URL: http://node-1:8000
       ADVERTISE_URL: http://node-1:9000
@@ -37,7 +40,7 @@ services:
     environment:
       <<: *node-env
       NODE_ID: node-2
-      MODEL_TYPE: small
+      MODEL_TYPE: ${NODE2_MODEL_TYPE:-small}
       ENGINE_URL: http://node-2:8000
       ADVERTISE_URL: http://node-2:9000
 
@@ -47,7 +50,7 @@ services:
     environment:
       <<: *node-env
       NODE_ID: node-3
-      MODEL_TYPE: large
+      MODEL_TYPE: ${NODE3_MODEL_TYPE:-large}
       ENGINE_URL: http://node-3:8000
       ADVERTISE_URL: http://node-3:9000
 

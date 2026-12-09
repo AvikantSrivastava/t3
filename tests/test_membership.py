@@ -90,3 +90,13 @@ def test_name_for_falls_back_to_url():
     assert m.name_for("http://n2") == "http://n2"
     m.record_peer("http://n2", "n2")
     assert m.name_for("http://n2") == "n2"
+
+
+def test_peers_learned_from_gossip_and_dead_dropped():
+    m = Membership("n1", incarnation=1, router_url="http://n1")
+    m.merge({"n4": {**entry(5), "router_url": "http://n4"}})
+    assert m.peer_urls(["http://n1", "http://n2"]) == ["http://n2", "http://n4"]
+
+    m.suspect("http://n4")
+    m.expire_suspects(timeout=0, now=m.members["n4"]["suspect_since"] + 1)
+    assert m.peer_urls(["http://n2"]) == ["http://n2"]

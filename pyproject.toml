@@ -20,6 +20,7 @@ gateway = "t3.cli:gateway"
 fake-engine = "t3.cli:fake_engine"
 chatter = "t3.cli:chatter"
 kvbench = "t3.cli:kvbench"
+local-cluster = "t3.cli:local_cluster"
 
 [project.optional-dependencies]
 # Agents with ROUTING_ENABLED run the complexity classifier.

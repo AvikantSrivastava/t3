@@ -1,8 +1,15 @@
 name: t3-cluster
 
+# Per node: NODEn_MODEL (GGUF file in /data/models/Qwen3.6-36B) and
+# NODEn_MODEL_TYPE (small or large), e.g. set them in a .env file next to this one.
+
 services:
   node-1:
     container_name: node-1-qwen3.6
+    environment:
+      MODEL_TYPE: ${NODE1_MODEL_TYPE:-large}
+    labels:
+      t3.model_type: ${NODE1_MODEL_TYPE:-large}
     image: ghcr.io/avikantsrivastava/llm-inference-engine/base
     volumes:
       - /data/models/Qwen3.6-36B:/models:Z
@@ -13,7 +20,7 @@ services:
       - /usr/local/bin/llama-server
     command:
       - -m
-      - /models/Qwen3.6-35B-A3B-UD-IQ1_M.gguf
+      - /models/${NODE1_MODEL:-Qwen3.6-35B-A3B-UD-IQ1_M.gguf}
       - --host
       - 0.0.0.0
       - --port
@@ -26,6 +33,10 @@ services:
       - "${NODE1_PORT:-4001}:8000"
   node-2:
     container_name: node-2-qwen3.6
+    environment:
+      MODEL_TYPE: ${NODE2_MODEL_TYPE:-large}
+    labels:
+      t3.model_type: ${NODE2_MODEL_TYPE:-large}
     image: ghcr.io/avikantsrivastava/llm-inference-engine/base
     volumes:
       - /data/models/Qwen3.6-36B:/models:Z
@@ -36,7 +47,7 @@ services:
       - /usr/local/bin/llama-server
     command:
       - -m
-      - /models/Qwen3.6-35B-A3B-UD-IQ1_M.gguf
+      - /models/${NODE2_MODEL:-Qwen3.6-35B-A3B-UD-IQ1_M.gguf}
       - --host
       - 0.0.0.0
       - --port
@@ -50,6 +61,10 @@ services:
 
   node-3:
     container_name: node-3-qwen3.6
+    environment:
+      MODEL_TYPE: ${NODE3_MODEL_TYPE:-large}
+    labels:
+      t3.model_type: ${NODE3_MODEL_TYPE:-large}
     image: ghcr.io/avikantsrivastava/llm-inference-engine/base
     volumes:
       - /data/models/Qwen3.6-36B:/models:Z
@@ -60,7 +75,7 @@ services:
       - /usr/local/bin/llama-server
     command:
       - -m
-      - /models/Qwen3.6-35B-A3B-UD-IQ1_M.gguf
+      - /models/${NODE3_MODEL:-Qwen3.6-35B-A3B-UD-IQ1_M.gguf}
       - --host
       - 0.0.0.0
       - --port

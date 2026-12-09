@@ -55,10 +55,10 @@ def swim_ping(message: SwimPing, request: Request, state: State):
 @router.post("/swim/ping-req")
 def swim_ping_req(message: SwimPingReq, request: Request, state: State):
 
-    if message.target not in state.config.peer_router_urls:
-        raise HTTPException(status_code=422, detail="Unknown peer")
-
     gossip = request.app.state.gossip
+
+    if message.target not in gossip.peer_urls():
+        raise HTTPException(status_code=422, detail="Unknown peer")
 
     ok = gossip.send_ping(message.target)
 

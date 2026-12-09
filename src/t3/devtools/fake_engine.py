@@ -146,7 +146,7 @@ class FakeEngine(BaseHTTPRequestHandler):
 
         if url.path == "/v1/chat/completions":
             text = body["messages"][-1]["content"]
-            answer = f"echo: {text}"
+            answer = f"[{self.server.name}] echo: {text}"
 
             # Like llama.cpp, the slot keeps the conversation in its cache
             slot_id = body.get("id_slot", -1)
@@ -201,18 +201,28 @@ class FakeEngine(BaseHTTPRequestHandler):
         pass
 
 
-def serve(host, port, slot_save_path=None, n_slots=4):
+def make_server(host, port, name=None, slot_save_path=None, n_slots=4):
 
-    slot_save_path = slot_save_path or os.getenv(
-        "SLOT_SAVE_PATH", "/var/lib/t3/slots"
-    )
+    # The name goes into every answer, so you can see which engine replied
+    if name is None:
+        node_id = os.getenv("NODE_ID", f"engine-{port}")
+        model_type = os.getenv("MODEL_TYPE")
+        name = f"{node_id} {model_type}" if model_type else node_id
+
+    slot_save_path = slot_save_path or os.getenv("SLOT_SAVE_PATH", "/var/lib/t3/slots")
 
     server = ThreadingHTTPServer((host, port), FakeEngine)
+    server.name = name
     server.engine = EngineState(slot_save_path, n_slots)
+    return server
 
+
+def serve(host, port, name=None, slot_save_path=None, n_slots=4):
+
+    server = make_server(host, port, name, slot_save_path, n_slots)
     print(
-        f"Fake llama.cpp engine on http://{host}:{port}, "
-        f"{n_slots} slots saved to {slot_save_path}",
+        f"Fake llama.cpp engine {server.name} on http://{host}:{port}, "
+        f"{n_slots} slots saved to {server.engine.slot_save_path}",
         flush=True,
     )
     server.serve_forever()

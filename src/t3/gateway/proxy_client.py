@@ -1,6 +1,9 @@
 import requests
 
 
+ROUTE_FIELDS = ("answer", "complexity", "worker", "model_type", "proxy")
+
+
 class ProxyRequestError(RuntimeError):
     pass
 
@@ -31,9 +34,10 @@ def send_request(text, selected_proxy):
             raise ProxyUnavailable("Selected proxy has no eligible worker")
         if response.status_code != 200:
             raise ProxyRequestError("Selected proxy returned an error")
-        answer = response.json()["answer"]
-        if not isinstance(answer, str):
+        body = response.json()
+        if not isinstance(body["answer"], str):
             raise ValueError("Expected a text answer")
-        return answer
+        # Keep the agent's routing decision so clients can see where it went
+        return {key: body[key] for key in ROUTE_FIELDS if key in body}
     except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         raise ProxyRequestError("Proxy request failed") from exc

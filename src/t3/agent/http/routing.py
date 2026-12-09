@@ -1,6 +1,7 @@
 import logging
+from dataclasses import asdict
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from t3.agent.http.deps import State
@@ -36,7 +37,7 @@ def ready(state: State):
 
 
 @router.post("/route")
-def route(payload: RouteInput, state: State):
+def route(payload: RouteInput, request: Request, state: State):
 
     text = payload.text
 
@@ -49,7 +50,13 @@ def route(payload: RouteInput, state: State):
         raise HTTPException(status_code=503, detail="No fresh gossip snapshot")
 
     try:
-        answer = route_request(text, state.proxy_id, gossip_workers)
+        result = route_request(
+            text,
+            state.proxy_id,
+            gossip_workers,
+            classify=request.app.state.classify,
+            send=request.app.state.send,
+        )
 
     except NoEligibleWorker as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -58,4 +65,4 @@ def route(payload: RouteInput, state: State):
         logger.warning(f"Worker inference failed on proxy {state.proxy_id}")
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    return {"answer": answer}
+    return {**asdict(result), "proxy": state.proxy_id}
