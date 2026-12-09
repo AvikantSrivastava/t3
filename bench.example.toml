@@ -1,0 +1,32 @@
+# Cluster under test for `uv run bench`. Copy to bench.toml and edit.
+# URLs are as seen from the machine running bench (the homelab host by default).
+
+[cluster]
+gateway = "http://localhost:7000"        # POST /query
+prometheus = "http://localhost:9090"     # observability stack; omit to skip the metrics export
+runtime = "docker"                       # or "podman": used to kill and restart nodes
+live_port = 9464                         # bench's own /metrics, scraped by Prometheus
+results_dir = "results"
+
+# One block per node. `container` is the container to kill in E4/E5
+# (compose names it <project>-<service>-1).
+[[nodes]]
+id = "node-1"
+model_type = "large"
+engine = "http://localhost:4001"
+agent = "http://localhost:19001"
+container = "t3-inference-node-1-1"
+
+[[nodes]]
+id = "node-2"
+model_type = "large"
+engine = "http://localhost:4002"
+agent = "http://localhost:19002"
+container = "t3-inference-node-2-1"
+
+[[nodes]]
+id = "node-3"
+model_type = "large"
+engine = "http://localhost:4003"
+agent = "http://localhost:19003"
+container = "t3-inference-node-3-1"
