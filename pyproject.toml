@@ -29,9 +29,13 @@ routing = [
     "torch",
     "transformers",
 ]
+s3 = [
+    "boto3>=1.40",
+]
 
 [dependency-groups]
 dev = [
+    "boto3>=1.40",
     "datasets>=5.2.0",
     "httpx2",
     "pytest",
