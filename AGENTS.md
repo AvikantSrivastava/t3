@@ -160,9 +160,9 @@ Python 3.14+ (`.python-version` pins 3.14).
 
 - Workers are plain dicts:
   `{id, model_type, url, healthy, processing, deferred, engine_metrics,
-  observed_at}`. This is
-  also the wire format between nodes, validated by `WorkerMetadata` in
-  `agent/http/gossip.py`. Keep those in sync when you change the shape.
+  observed_at}`, built by `routing/domain/worker.py`. This is also the wire
+  format between nodes inside SWIM gossip tables, which are not schema-validated
+  yet; readers such as `/cluster/metrics` must tolerate missing keys.
   `engine_metrics` holds every `llamacpp:` metric (prefix stripped, NaN
   dropped); `GET /cluster/metrics` on any agent returns all nodes' copies.
 - `model_type` is `"small"` or `"large"`; the label mapping lives in
