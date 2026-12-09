@@ -70,7 +70,8 @@ def run_once(prompt, source_node, args):
     cold = complete(args.source_engine, prompt, args)
     saved, checkpoint_s = post(f"{args.source_agent}/checkpoints/slots/{args.slot}")
     restored, restore_s = post(
-        f"{args.target_agent}/checkpoints/slots/{args.slot}/restore", {"node": source_node}
+        f"{args.target_agent}/checkpoints/slots/{args.slot}/restore",
+        {"node": source_node},
     )
     warm = complete(args.target_engine, prompt, args)
 
@@ -90,17 +91,14 @@ def run_once(prompt, source_node, args):
 
 
 def analyze(m, gbps):
-    """Derive the report's numbers from one run, or from medians of runs."""
 
     upload_s = max(m["checkpoint_s"] - m["save_s"], 0)
     download_s = max(m["restore_s"] - m["engine_restore_s"], 0)
     via_s = m["checkpoint_s"] + m["restore_s"] + m["warm_prompt_s"]
 
-    # Up to the blob store, then down to the target: the blob crosses the link twice
-    moved_gbit = 2 * m["blob_mb"] * 8 / 1000
-    # What no network can remove: engine save, engine restore, warm prompt
-    fixed_s = m["save_s"] + m["engine_restore_s"] + m["warm_prompt_s"]
-    spare_s = m["cold_prompt_s"] - fixed_s
+    upload_and_download_gbit = 2 * m["blob_mb"] * 8 / 1000
+    network_free_s = m["save_s"] + m["engine_restore_s"] + m["warm_prompt_s"]
+    transfer_budget_s = m["cold_prompt_s"] - network_free_s
 
     return {
         "upload_s": upload_s,
@@ -108,10 +106,18 @@ def analyze(m, gbps):
         "via_s": via_s,
         "prefill_speedup": m["cold_prompt_s"] / max(m["warm_prompt_s"], 1e-6),
         "end_to_end_speedup": m["cold_prompt_s"] / max(via_s, 1e-6),
-        "measured_gbps": moved_gbit / max(upload_s + download_s, 1e-6),
-        "break_even_gbps": moved_gbit / spare_s if spare_s > 0 else None,
+        "measured_gbps": upload_and_download_gbit / max(upload_s + download_s, 1e-6),
+        "break_even_gbps": (
+            upload_and_download_gbit / transfer_budget_s
+            if transfer_budget_s > 0
+            else None
+        ),
         "links": {
-            g: (moved_gbit / g, m["cold_prompt_s"] / (fixed_s + moved_gbit / g)) for g in gbps
+            g: (
+                upload_and_download_gbit / g,
+                m["cold_prompt_s"] / (network_free_s + upload_and_download_gbit / g),
+            )
+            for g in gbps
         },
     }
 
@@ -125,10 +131,14 @@ def box(rows, header=None):
         return left + mid.join("─" * (w + 2) for w in widths) + right
 
     def line(row):
-        return "│" + "│".join(
-            f" {cell:<{w}} " if i == 0 else f" {cell:>{w}} "
-            for i, (cell, w) in enumerate(zip(row, widths))
-        ) + "│"
+        return (
+            "│"
+            + "│".join(
+                f" {cell:<{w}} " if i == 0 else f" {cell:>{w}} "
+                for i, (cell, w) in enumerate(zip(row, widths))
+            )
+            + "│"
+        )
 
     out = [rule("┌", "┬", "┐")]
     if header:
@@ -151,36 +161,51 @@ def report(label, m, a, runs, src, dst):
         f"({per_token_kb:.0f} KB/token) · median of {runs} run{'s' * (runs > 1)}"
     )
 
-    print(box(
-        [
-            [f"{src} cold", ms(m["cold_prompt_s"]), f"{m['cold_request_s']:.2f} s"],
-            [f"{dst} after restore", ms(m["warm_prompt_s"]), f"{m['warm_request_s']:.2f} s"],
-        ],
-        ["", "prompt processing", "whole request"],
-    ))
+    print(
+        box(
+            [
+                [f"{src} cold", ms(m["cold_prompt_s"]), f"{m['cold_request_s']:.2f} s"],
+                [
+                    f"{dst} after restore",
+                    ms(m["warm_prompt_s"]),
+                    f"{m['warm_request_s']:.2f} s",
+                ],
+            ],
+            ["", "prompt processing", "whole request"],
+        )
+    )
 
     print(f"\nTransfer {src} → blob store → {dst}")
-    print(box(
-        [
-            [f"engine save on {src}", ms(m["save_s"])],
-            [f"upload {src} → blob store", ms(a["upload_s"])],
-            [f"download blob store → {dst}", ms(a["download_s"])],
-            [f"engine restore on {dst}", ms(m["engine_restore_s"])],
-            [f"warm prompt on {dst}", ms(m["warm_prompt_s"])],
-            ["total via checkpoint", ms(a["via_s"])],
-            [f"recompute instead (cold prompt)", ms(m["cold_prompt_s"])],
-        ],
-        ["step", "time"],
-    ))
+    print(
+        box(
+            [
+                [f"engine save on {src}", ms(m["save_s"])],
+                [f"upload {src} → blob store", ms(a["upload_s"])],
+                [f"download blob store → {dst}", ms(a["download_s"])],
+                [f"engine restore on {dst}", ms(m["engine_restore_s"])],
+                [f"warm prompt on {dst}", ms(m["warm_prompt_s"])],
+                ["total via checkpoint", ms(a["via_s"])],
+                ["recompute instead (cold prompt)", ms(m["cold_prompt_s"])],
+            ],
+            ["step", "time"],
+        )
+    )
 
-    print(f"\nSimulated links (the blob crosses twice: upload, then download)")
-    print(box(
-        [
-            [f"{g:g} Gbit/s", f"{t:.2f} s", f"{x:.1f}×", "faster" if x > 1 else "slower"]
-            for g, (t, x) in a["links"].items()
-        ],
-        ["link", "transfer", "end to end", "than recompute"],
-    ))
+    print("\nSimulated links (the blob crosses twice: upload, then download)")
+    print(
+        box(
+            [
+                [
+                    f"{g:g} Gbit/s",
+                    f"{t:.2f} s",
+                    f"{x:.1f}×",
+                    "faster" if x > 1 else "slower",
+                ]
+                for g, (t, x) in a["links"].items()
+            ],
+            ["link", "transfer", "end to end", "than recompute"],
+        )
+    )
 
     verdict = (
         f"pays off above {a['break_even_gbps']:.1f} Gbit/s"
@@ -202,28 +227,42 @@ def report(label, m, a, runs, src, dst):
 def summary(results):
 
     print("\n━━ Summary")
-    print(box(
-        [
+    print(
+        box(
             [
-                label,
-                f"{m['tokens']:.0f}",
-                f"{m['blob_mb']:.0f}",
-                ms(m["cold_prompt_s"]),
-                ms(a["via_s"]),
-                f"{a['prefill_speedup']:.1f}×",
-                f"{a['end_to_end_speedup']:.1f}×",
-                f"{a['break_even_gbps']:.1f}" if a["break_even_gbps"] else "never",
-                f"{m['reuse']:.0%}",
-            ]
-            for label, m, a in results
-        ],
-        ["prompt", "tokens", "blob MB", "cold", "via ckpt", "prefill", "e2e", "break-even Gbit/s", "reuse"],
-    ))
+                [
+                    label,
+                    f"{m['tokens']:.0f}",
+                    f"{m['blob_mb']:.0f}",
+                    ms(m["cold_prompt_s"]),
+                    ms(a["via_s"]),
+                    f"{a['prefill_speedup']:.1f}×",
+                    f"{a['end_to_end_speedup']:.1f}×",
+                    f"{a['break_even_gbps']:.1f}" if a["break_even_gbps"] else "never",
+                    f"{m['reuse']:.0%}",
+                ]
+                for label, m, a in results
+            ],
+            [
+                "prompt",
+                "tokens",
+                "blob MB",
+                "cold",
+                "via ckpt",
+                "prefill",
+                "e2e",
+                "break-even Gbit/s",
+                "reuse",
+            ],
+        )
+    )
 
     tokens = [m["tokens"] for _, m, _ in results]
 
     if len(set(tokens)) > 1:
-        fit = statistics.linear_regression(tokens, [m["blob_mb"] for _, m, _ in results])
+        fit = statistics.linear_regression(
+            tokens, [m["blob_mb"] for _, m, _ in results]
+        )
         print(
             f"- Blob size ≈ {fit.intercept:.0f} MB fixed + {fit.slope * 1000:.0f} KB per token; "
             f"the fixed part is why short prompts gain least."
@@ -235,11 +274,15 @@ def load_prompts(args):
     if args.file:
         return [(path.name, path.read_text()) for path in map(Path, args.file)]
 
-    # Default prompts: this package's own source, cut to each size
-    source = "".join(p.read_text() for p in sorted(Path(__file__).parents[1].rglob("*.py")))
+    source = "".join(
+        p.read_text() for p in sorted(Path(__file__).parents[1].rglob("*.py"))
+    )
 
     if max(args.chars) > len(source):
-        print(f"note: only {len(source)} chars of source; larger sizes are capped", file=sys.stderr)
+        print(
+            f"note: only {len(source)} chars of source; larger sizes are capped",
+            file=sys.stderr,
+        )
 
     return [(f"{n} chars", "Summarize this code:\n\n" + source[:n]) for n in args.chars]
 
@@ -247,12 +290,26 @@ def load_prompts(args):
 def main():
 
     p = argparse.ArgumentParser(prog="kvbench", description=__doc__)
-    p.add_argument("--file", nargs="+", help="prompt files, one prompt each (default: source code)")
-    p.add_argument("--chars", nargs="+", type=int, default=[2000, 5000, 10000, 20000],
-                   help="default prompt sizes in characters, ~4 chars per token")
-    p.add_argument("--repeat", type=int, default=3, help="runs per prompt; reports show medians")
-    p.add_argument("--gbps", nargs="+", type=float, default=[1, 10, 25, 100],
-                   help="network links to simulate, in Gbit/s")
+    p.add_argument(
+        "--file", nargs="+", help="prompt files, one prompt each (default: source code)"
+    )
+    p.add_argument(
+        "--chars",
+        nargs="+",
+        type=int,
+        default=[2000, 5000, 10000, 20000],
+        help="default prompt sizes in characters, ~4 chars per token",
+    )
+    p.add_argument(
+        "--repeat", type=int, default=3, help="runs per prompt; reports show medians"
+    )
+    p.add_argument(
+        "--gbps",
+        nargs="+",
+        type=float,
+        default=[1, 10, 25, 100],
+        help="network links to simulate, in Gbit/s",
+    )
     p.add_argument("--max-tokens", type=int, default=16)
     p.add_argument("--slot", type=int, default=0)
     p.add_argument("--source-engine", default="http://localhost:4001")

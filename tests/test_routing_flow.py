@@ -1,5 +1,3 @@
-"""Agent /route end to end: stub classifier, real fake engines over HTTP."""
-
 import time
 from dataclasses import replace
 from threading import Thread
@@ -34,12 +32,11 @@ def config(engines):
     return AgentConfig(
         node_id="proxy",
         model_type="small",
-        url="http://127.0.0.1:1",
+        engine_url="http://127.0.0.1:1",
         allowed_engine_urls=frozenset({"http://127.0.0.1:1", *engines.values()}),
         metrics_interval=1,
         metrics_max_age=5,
         peer_router_urls=("http://127.0.0.1:2",),
-        # Long interval: gossip must not overwrite the workers set by the test
         gossip_interval=3600,
         gossip_fanout=1,
         ping_timeout=0.1,
@@ -152,7 +149,6 @@ def test_route_skips_unhealthy_and_stale_workers(make_client, engines):
 
 
 def test_route_reports_engine_failure(make_client):
-    # Allowed but nothing listens there
     client = make_client([worker("gone", "small", "http://127.0.0.1:1")])
 
     response = client.post("/route", json={"text": "easy hi"})

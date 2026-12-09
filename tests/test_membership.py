@@ -68,7 +68,7 @@ def test_suspect_then_dead_after_timeout():
     assert m.members["n2"]["status"] == SUSPECT
 
     m.expire_suspects(timeout=3, now=since + 4)
-    assert m.is_dead("http://n2")
+    assert m.members["n2"]["status"] == DEAD
     assert m.alive_workers() == []
 
 
@@ -85,11 +85,11 @@ def test_view_groups_by_status_including_self():
     assert m.view() == {"alive": ["n1", "n2"], "suspect": [], "dead": ["n3"]}
 
 
-def test_name_for_falls_back_to_url():
+def test_node_id_for_falls_back_to_url():
     m = Membership("n1", incarnation=1)
-    assert m.name_for("http://n2") == "http://n2"
+    assert m.node_id_for("http://n2") == "http://n2"
     m.record_peer("http://n2", "n2")
-    assert m.name_for("http://n2") == "n2"
+    assert m.node_id_for("http://n2") == "n2"
 
 
 def test_peers_learned_from_gossip_and_dead_dropped():

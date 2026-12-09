@@ -18,8 +18,6 @@ def start_thread(target, name):
 
 
 def create_app(config=None, classify=None, send=None):
-    """classify(text) -> label and send(text, worker) -> answer replace the
-    Hugging Face classifier and the engine client, e.g. in tests."""
 
     config = config or load_config()
 
@@ -92,12 +90,15 @@ def build_checkpoint_service(config):
     from t3.checkpointing.infrastructure.llama_slots import LlamaSlotClient
     from t3.checkpointing.infrastructure.memory_store import InMemoryBlobStore
 
-    blobs = (
+    blob_store = (
         HttpBlobStore(config.blob_store_url)
         if config.blob_store_url
         else InMemoryBlobStore()
     )
 
     return CheckpointService(
-        config.node_id, LlamaSlotClient(config.url), blobs, config.slot_save_path
+        config.node_id,
+        LlamaSlotClient(config.engine_url),
+        blob_store,
+        config.slot_save_path,
     )

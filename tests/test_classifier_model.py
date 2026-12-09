@@ -32,7 +32,6 @@ def test_classifier_model_from_env(env):
 
 @pytest.fixture
 def fake_transformers(monkeypatch):
-    """Stand-in for transformers: the model's labels come from `labels`."""
     labels = {}
     loaded = []
 
@@ -72,5 +71,4 @@ def test_load_classifier_rejects_unknown_labels(fake_transformers):
     with pytest.raises(ValueError, match="NEGATIVE"):
         complexity_classifier.load_classifier("some-org/sentiment")
 
-    # Nothing half-loaded: the next call tries again
     assert complexity_classifier._model is None

@@ -36,15 +36,13 @@ def health():
 
 @app.post("/query")
 def query(payload: QueryInput, request: Request):
-    text = payload.text
-    if not text.strip():
+
+    if not payload.text.strip():
         raise HTTPException(status_code=422, detail="Query must not be blank")
 
     try:
-        result = request.app.state.gateway_router.route_request(text)
+        return request.app.state.gateway_router.route_request(payload.text)
     except ProxyUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ProxyRequestError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-    return result

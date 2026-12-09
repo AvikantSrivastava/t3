@@ -14,11 +14,9 @@ class Gossip:
         self.state = state
         self.config = state.config
         self.node_id = state.config.node_id
-
         self.membership = membership or Membership(
             self.node_id, router_url=self.config.advertise_url
         )
-
         self.client = client or SwimClient(self.config.ping_timeout)
 
     def table(self):
@@ -37,17 +35,13 @@ class Gossip:
 
         try:
             peer_id, members = self.client.ping(url, self.table(), self.node_id)
-
             self.membership.record_peer(url, peer_id)
-
             self.membership.merge(members, source=peer_id)
-
             logger.debug(f"Ping {peer_id} ok, merged {len(members)} entries")
-
             return True
 
         except SwimError, KeyError, TypeError:
-            logger.debug(f"Ping {self.membership.name_for(url)} failed")
+            logger.debug(f"Ping {self.membership.node_id_for(url)} failed")
             return False
 
     def probe(self, url):
@@ -55,14 +49,17 @@ class Gossip:
         if self.send_ping(url):
             return "direct"
 
-        others = [p for p in self.peer_urls() if p != url]
+        other_peers = [peer for peer in self.peer_urls() if peer != url]
+        helpers = random.sample(
+            other_peers, min(self.config.gossip_fanout, len(other_peers))
+        )
 
-        helpers = random.sample(others, min(self.config.gossip_fanout, len(others)))
+        target = self.membership.node_id_for(url)
+        helper_names = ", ".join(self.membership.node_id_for(h) for h in helpers)
 
-        target = self.membership.name_for(url)
-        asked = ", ".join(self.membership.name_for(h) for h in helpers) or "nobody"
-
-        logger.info(f"Direct ping to {target} failed; asking {asked} to ping it")
+        logger.info(
+            f"Direct ping to {target} failed; asking {helper_names or 'nobody'} to ping it"
+        )
 
         for helper in helpers:
             if self.client.ping_req(helper, url):
@@ -72,38 +69,34 @@ class Gossip:
 
     def tick(self):
 
-        round_no = self.membership.start_round()
-
+        round_number = self.membership.start_round()
         peers = self.peer_urls()
-
-        probed = []
+        probe_results = []
 
         for url in random.sample(peers, min(self.config.gossip_fanout, len(peers))):
             started = time.perf_counter()
             outcome = self.probe(url)
             elapsed_ms = (time.perf_counter() - started) * 1000
-            name = self.membership.name_for(url)
+            name = self.membership.node_id_for(url)
 
             if outcome is None:
                 self.membership.suspect(url)
-                probed.append(f"{name} FAILED")
+                probe_results.append(f"{name} FAILED")
             elif outcome == "indirect":
-                probed.append(f"{name} ok via ping-req {elapsed_ms:.0f}ms")
+                probe_results.append(f"{name} ok via ping-req {elapsed_ms:.0f}ms")
             else:
-                probed.append(f"{name} ok {elapsed_ms:.0f}ms")
+                probe_results.append(f"{name} ok {elapsed_ms:.0f}ms")
 
         self.membership.expire_suspects(self.config.suspect_timeout)
-
         self.publish()
+        self.log_round(round_number, probe_results)
 
-        self.log_round(round_no, probed)
-
-    def log_round(self, round_no, probed):
+    def log_round(self, round_number, probe_results):
 
         view = self.membership.view()
 
         line = (
-            f"round {round_no} | probed {', '.join(probed) or 'nobody'}"
+            f"round {round_number} | probed {', '.join(probe_results) or 'nobody'}"
             f" | view alive={len(view['alive'])} suspect={len(view['suspect'])}"
             f" dead={len(view['dead'])}"
         )
@@ -116,8 +109,7 @@ class Gossip:
 
     def publish(self):
 
-        workers = [self.state.local_worker()]
-        workers.extend(self.membership.alive_workers())
+        workers = [self.state.local_worker(), *self.membership.alive_workers()]
 
         try:
             self.state.replace_gossip_workers(workers)

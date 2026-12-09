@@ -6,8 +6,6 @@ from t3.checkpointing.infrastructure.memory_store import InMemoryBlobStore
 
 
 class FakeSlots:
-    """Stands in for llama-server, which writes and reads files in slot_dir."""
-
     def __init__(self, slot_dir):
         self.slot_dir = slot_dir
         self.calls = []
@@ -39,7 +37,6 @@ def test_checkpoint_then_restore_on_peer(tmp_path):
         "save_ms": 5.0,
     }
 
-    # A failover peer pulls n1's blob into its own slot dir, then restores it
     slots = FakeSlots(tmp_path / "n2")
     n2 = CheckpointService("n2", slots, blobs, tmp_path / "n2")
     n2.restore(1, from_node="n1", from_slot=0)

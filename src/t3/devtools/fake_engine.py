@@ -8,12 +8,9 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
-# Fake KV-cache file: magic, header length, JSON header, then padding sized
-# like a real cache so transfers behave realistically
 MAGIC = b"T3FAKEKV"
 BYTES_PER_TOKEN = 4096
 
-# Same rule as llama.cpp's fs_validate_filename, roughly
 VALID_FILENAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,254}")
 SLOT_PATH = re.compile(r"/slots/(\d+)")
 
@@ -148,16 +145,20 @@ class FakeEngine(BaseHTTPRequestHandler):
             text = body["messages"][-1]["content"]
             answer = f"[{self.server.name}] echo: {text}"
 
-            # Like llama.cpp, the slot keeps the conversation in its cache
             slot_id = body.get("id_slot", -1)
             slot_id = slot_id if 0 <= slot_id < len(self.engine.slots) else 0
             prompt = "\n".join(m["content"] for m in body["messages"])
             self.engine.remember(slot_id, f"{prompt}\n{answer}")
             self.engine.count(prompt, answer)
 
-            if body.get("stream"):  # OpenAI SSE, one word per chunk, as chatter expects
-                chunks = [{"choices": [{"delta": {"content": w + " "}}]} for w in answer.split()]
-                events = [f"data: {json.dumps(c)}\n\n" for c in chunks] + ["data: [DONE]\n\n"]
+            if body.get("stream"):
+                chunks = [
+                    {"choices": [{"delta": {"content": w + " "}}]}
+                    for w in answer.split()
+                ]
+                events = [f"data: {json.dumps(c)}\n\n" for c in chunks] + [
+                    "data: [DONE]\n\n"
+                ]
                 self._send(200, "".join(events), "text/event-stream")
                 return
 
@@ -203,7 +204,6 @@ class FakeEngine(BaseHTTPRequestHandler):
 
 def make_server(host, port, name=None, slot_save_path=None, n_slots=4):
 
-    # The name goes into every answer, so you can see which engine replied
     if name is None:
         node_id = os.getenv("NODE_ID", f"engine-{port}")
         model_type = os.getenv("MODEL_TYPE")

@@ -10,7 +10,7 @@ from t3.agent.config import AgentConfig
 BASE = AgentConfig(
     node_id="n1",
     model_type="small",
-    url="http://127.0.0.1:1",
+    engine_url="http://127.0.0.1:1",
     allowed_engine_urls=frozenset({"http://127.0.0.1:1"}),
     metrics_interval=1,
     metrics_max_age=5,
@@ -58,8 +58,7 @@ def test_routing_disabled_means_no_route(client):
     assert client.post("/route", json={"text": "hi"}).status_code == 404
 
 
-def test_checkpointing_endpoints_mount_when_enabled():
+def test_checkpointing_endpoints_mount_and_report_unreachable_engine():
     app = create_app(replace(BASE, checkpointing_enabled=True))
     with TestClient(app) as c:
-        # Mounted (not 404); the fake engine URL is unreachable, hence 502
         assert c.get("/checkpoints/slots").status_code == 502

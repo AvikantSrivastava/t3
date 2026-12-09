@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/logo.jpeg" alt="T3: Talk of the Token" width="640">
+</p>
+
 # t3
 Talk of the Token
 

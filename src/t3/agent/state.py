@@ -2,40 +2,37 @@ import logging
 import time
 from threading import Event, Lock
 
-from t3.agent.config import engine_address
-from t3.routing.application.worker_metrics import (
-    initialize_worker,
-    update_worker_metrics,
-)
+from t3.agent.config import http_origin
+from t3.routing.application.worker_metrics import update_worker_metrics
+from t3.routing.domain.worker import create_worker, without_metrics
 
 logger = logging.getLogger(__name__)
+
+CLOCK_SKEW_TOLERANCE_SECONDS = 2
 
 
 class AgentState:
     def __init__(self, config):
 
         self.config = config
-
-        self.proxy_id = config.node_id
-
-        self.worker = initialize_worker(config.node_id, config.model_type, config.url)
-
+        self.node_id = config.node_id
+        self.worker = create_worker(
+            config.node_id, config.model_type, config.engine_url
+        )
         self.gossip_workers = []
-
         self.lock = Lock()
-
         self.stop = Event()
 
     def refresh_metrics(self):
 
         while not self.stop.is_set():
             with self.lock:
-                worker = self.worker.copy()
+                worker = self.worker
 
-            worker = update_worker_metrics(worker)
+            updated = update_worker_metrics(worker)
 
             with self.lock:
-                self.worker = worker
+                self.worker = updated
 
             self.stop.wait(self.config.metrics_interval)
 
@@ -44,16 +41,7 @@ class AgentState:
         with self.lock:
             worker = self.worker.copy()
 
-        if not self.is_fresh(worker):
-            worker["healthy"] = False
-
-            worker["processing"] = None
-
-            worker["deferred"] = None
-
-            worker["engine_metrics"] = None
-
-        return worker
+        return worker if self.is_fresh(worker) else without_metrics(worker)
 
     def is_fresh(self, worker):
 
@@ -64,17 +52,16 @@ class AgentState:
 
         age = time.time() - observed_at
 
-        return -2 <= age <= self.config.metrics_max_age
+        return -CLOCK_SKEW_TOLERANCE_SECONDS <= age <= self.config.metrics_max_age
 
     def replace_gossip_workers(self, gossip_workers):
 
-        ids = set()
-        allowed = []
+        seen_ids = set()
+        allowed_workers = []
 
         for worker in gossip_workers:
-            worker["url"] = engine_address(worker["url"])
+            worker["url"] = http_origin(worker["url"])
 
-            # Skip, not reject: one unlisted node must not block routing to the rest
             if worker["url"] not in self.config.allowed_engine_urls:
                 logger.warning(
                     f"Not routing to {worker['id']}:"
@@ -82,16 +69,16 @@ class AgentState:
                 )
                 continue
 
-            if worker["id"] in ids:
+            if worker["id"] in seen_ids:
                 raise ValueError("Duplicate worker ID")
 
-            ids.add(worker["id"])
-            allowed.append(worker)
+            seen_ids.add(worker["id"])
+            allowed_workers.append(worker)
 
         with self.lock:
-            self.gossip_workers = allowed
+            self.gossip_workers = allowed_workers
 
-    def routing_snapshot(self):
+    def fresh_workers(self):
 
         with self.lock:
             return [

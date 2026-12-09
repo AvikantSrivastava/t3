@@ -10,15 +10,30 @@ from pathlib import Path
 
 import requests
 
-PROMPT_FIELDS = ("messages", "conversations", "prompt", "instruction", "question", "text")
+PROMPT_FIELDS = (
+    "messages",
+    "conversations",
+    "prompt",
+    "instruction",
+    "question",
+    "text",
+)
 FILE_FORMATS = {".json": "json", ".jsonl": "json", ".csv": "csv", ".parquet": "parquet"}
+
+
+def first_user_message(turns):
+
+    user_turns = [
+        t for t in turns if (t.get("role") or t.get("from")) in {"user", "human"}
+    ]
+    first = (user_turns or turns)[0]
+    return first.get("content") or first.get("value")
 
 
 def to_prompt(value):
 
-    if isinstance(value, list):  # chat turns: take the first user message
-        turns = [t for t in value if (t.get("role") or t.get("from")) in {"user", "human"}]
-        return (turns or value)[0].get("content") or (turns or value)[0].get("value")
+    if isinstance(value, list):
+        return first_user_message(value)
 
     return value if isinstance(value, str) else None
 
@@ -28,10 +43,14 @@ def load_prompts(args):
     from datasets import load_dataset
 
     if args.hf_dataset:
-        ds = load_dataset(args.hf_dataset, args.hf_config, split=args.split, streaming=True)
+        ds = load_dataset(
+            args.hf_dataset, args.hf_config, split=args.split, streaming=True
+        )
     else:
         kind = FILE_FORMATS.get(Path(args.from_file).suffix, "text")
-        ds = load_dataset(kind, data_files=args.from_file, split="train", streaming=True)
+        ds = load_dataset(
+            kind, data_files=args.from_file, split="train", streaming=True
+        )
 
     prompts, row = [], {}
 
@@ -41,14 +60,22 @@ def load_prompts(args):
             prompts.append(prompt[: args.max_prompt_chars])
 
     if not prompts:
-        raise SystemExit(f"No prompts found; choose a column with --field ({list(row)})")
+        raise SystemExit(
+            f"No prompts found; choose a column with --field ({list(row)})"
+        )
 
     return prompts
 
 
 def send(session, node, prompt, args):
 
-    record = {"node": node, "started_at": time.time(), "ok": False, "ttft": None, "tokens": 0}
+    record = {
+        "node": node,
+        "started_at": time.time(),
+        "ok": False,
+        "ttft": None,
+        "tokens": 0,
+    }
     start = time.perf_counter()
 
     try:
@@ -68,7 +95,9 @@ def send(session, node, prompt, args):
             for line in response.iter_lines():
                 if not line.startswith(b"data: ") or line == b"data: [DONE]":
                     continue
-                delta = (json.loads(line[6:]).get("choices") or [{}])[0].get("delta", {})
+                delta = (json.loads(line[6:]).get("choices") or [{}])[0].get(
+                    "delta", {}
+                )
                 if delta.get("content") or delta.get("reasoning_content"):
                     record["ttft"] = record["ttft"] or time.perf_counter() - start
                     record["tokens"] += 1
@@ -104,13 +133,17 @@ def main():
     p = argparse.ArgumentParser(prog="chatter", description=__doc__)
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument("--hf-dataset", help="Hugging Face dataset name")
-    source.add_argument("--from-file", help=".jsonl/.json/.csv/.parquet, else one prompt per line")
+    source.add_argument(
+        "--from-file", help=".jsonl/.json/.csv/.parquet, else one prompt per line"
+    )
     p.add_argument("--hf-config")
     p.add_argument("--split", default="train")
     p.add_argument("--field", help=f"prompt column (default: first of {PROMPT_FIELDS})")
     p.add_argument("--limit", type=int, default=1000, help="rows to load")
     p.add_argument("--max-prompt-chars", type=int)
-    p.add_argument("--nodes", nargs="+", required=True, help="engine URLs, e.g. localhost:4001")
+    p.add_argument(
+        "--nodes", nargs="+", required=True, help="engine URLs, e.g. localhost:4001"
+    )
     p.add_argument("--duration", type=float, help="seconds to run")
     p.add_argument("--requests", type=int, help="total requests to send")
     p.add_argument("--max-tokens", type=int, default=256)
@@ -122,20 +155,22 @@ def main():
 
     nodes = [n.rstrip("/") if "://" in n else f"http://{n}" for n in args.nodes]
     prompts = itertools.cycle(load_prompts(args))
-    sent = itertools.count()  # next() is atomic in CPython, so these are shared safely
+    sent = itertools.count()
     records, lock, stop = [], threading.Lock(), threading.Event()
     out = open(args.out, "a") if args.out else None
 
     def worker(node):
         session = requests.Session()
-        while not stop.is_set() and (args.requests is None or next(sent) < args.requests):
+        while not stop.is_set() and (
+            args.requests is None or next(sent) < args.requests
+        ):
             record = send(session, node, next(prompts), args)
             with lock:
                 records.append(record)
                 if out:
                     out.write(json.dumps(record) + "\n")
             if not record["ok"]:
-                stop.wait(1)  # don't spin on a dead node
+                stop.wait(1)
 
     threads = [threading.Thread(target=worker, args=(n,), daemon=True) for n in nodes]
     for t in threads:

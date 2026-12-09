@@ -5,17 +5,15 @@ class WorkerRequestError(RuntimeError):
     pass
 
 
-def send_request(text, selected_worker):
-
-    url = f"{selected_worker['url']}/v1/chat/completions"
+def send_request(text, worker):
 
     payload = {"messages": [{"role": "user", "content": text}], "stream": False}
 
     try:
-        response = requests.post(url, json=payload, timeout=120)
-
+        response = requests.post(
+            f"{worker['url']}/v1/chat/completions", json=payload, timeout=120
+        )
         response.raise_for_status()
-
         return response.json()["choices"][0]["message"]["content"]
 
     except (
@@ -25,6 +23,4 @@ def send_request(text, selected_worker):
         IndexError,
         TypeError,
     ) as exc:
-        raise WorkerRequestError(
-            f"Inference failed on worker {selected_worker['id']}"
-        ) from exc
+        raise WorkerRequestError(f"Inference failed on worker {worker['id']}") from exc
