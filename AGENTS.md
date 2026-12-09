@@ -50,11 +50,16 @@ Where future work goes:
   beside `heuristic.py` (heuristics filter, semantics rank). Embedding models or
   vector lookups go in `routing/infrastructure/`.
 - Checkpoint storage: the `BlobStore` port is in `checkpointing/domain/store.py`
-  (`HttpBlobStore` when `BLOB_STORE_URL` is set, otherwise `InMemoryBlobStore`).
-  Each node and slot has one blob, `<node>-slot<N>.bin`, overwritten by every
-  checkpoint, so there is no index: a restarted node restores its own name and
-  a failover peer restores the dead node's. Periodic checkpointing (and restore
-  at boot) is an application-layer loop started from `agent/app.py`.
+  (`S3BlobStore` when `BLOB_STORE_URL` is set, otherwise `InMemoryBlobStore`).
+  Any S3 API works: versitygw in dev, S3/R2/GCS in production; credentials come
+  from the standard `AWS_*` env vars, and the bucket (`BLOB_STORE_BUCKET`,
+  default `kv-cache`) is created on first upload. Each node and slot has one
+  blob, `<node>-slot<N>.bin`, overwritten by every checkpoint, so there is no
+  index: a restarted node restores its own name and a failover peer restores
+  the dead node's. `checkpointing/application/periodic_checkpoints.py` saves
+  slot 0 every `CHECKPOINT_INTERVAL_SECONDS` (default 30) and uploads only when
+  the slot is non-empty and its file digest changed. Restore at boot is not
+  built yet.
 - Anything other agents must know about (e.g. which prefixes a node has cached)
   travels in the gossiped worker dict.
 
@@ -93,6 +98,7 @@ declare dependencies in `pyproject.toml` and run `uv lock`.
 ```sh
 uv sync                    # core + dev group (gateway, gossip-only agent, tests)
 uv sync --extra routing    # also torch + transformers for routing agents
+uv sync --extra s3         # also boto3 for agents with BLOB_STORE_URL
 uv run pytest -q           # tests
 uv run agent              # agent; config from env, AGENT_PORT default 9000
 uv run gossip             # agent with routing + checkpointing off
@@ -128,9 +134,10 @@ docker compose -f compose/dev.compose.yml down
 ```
 
 The `bastion` service (`dev/bastion/`) sits on the cluster network; its `NODES`
-env lists the nodes `t3-cluster` queries, so update it when adding nodes. It
-also runs the dev blob store (`blob-server`, `:8080`, files in the `blobs`
-volume at `/var/lib/t3/blobs`) that agents ship checkpoints to.
+env lists the nodes `t3-cluster` queries, so update it when adding nodes. The
+`blobstore` service (versitygw, S3 API on `:7070`) keeps checkpoints as plain
+files in the `blobs` volume; the bastion mounts it read-only at
+`/var/lib/t3/blobs`, one directory per bucket.
 
 Checkpoint round trip from the bastion (`compose/dev-inference.compose.yml`
 works the same against real llama-server):
@@ -139,7 +146,7 @@ works the same against real llama-server):
 curl -s node-1:8000/v1/chat/completions -d '{"messages":[{"role":"user","content":"hi"}]}'
 curl -s node-1:9000/checkpoints/slots | jq            # engine slot state
 curl -s -X POST node-1:9000/checkpoints/slots/0 | jq  # save slot 0, ship blob
-curl -s localhost:8080/blobs | jq                     # blobs on the bastion
+ls -lh /var/lib/t3/blobs/kv-cache                     # blobs in the object store
 curl -s -X POST node-2:9000/checkpoints/slots/0/restore \
      -H 'content-type: application/json' -d '{"node": "node-1"}'   # {} = own; "slot" picks the source slot
 ```
