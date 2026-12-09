@@ -1,11 +1,14 @@
+from pathlib import Path
 from typing import Protocol
 
-from t3.checkpointing.domain.checkpoint import Checkpoint
 
+class BlobStore(Protocol):
+    """Where the KV-cache bytes live, keyed by blob name."""
 
-class CheckpointStore(Protocol):
-    def add(self, checkpoint: Checkpoint) -> None: ...
+    def upload(self, name: str, path: Path) -> int:
+        """Store the file at path; return the bytes stored."""
+        ...
 
-    def latest(self, node_id: str, slot_id: int) -> Checkpoint | None: ...
-
-    def all(self) -> list[Checkpoint]: ...
+    def download(self, name: str, path: Path) -> None:
+        """Write the blob to path; raise BlobNotFound if there is none."""
+        ...

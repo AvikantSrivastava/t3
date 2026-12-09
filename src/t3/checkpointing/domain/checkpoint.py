@@ -1,20 +1,17 @@
 import re
-from dataclasses import dataclass
 
 
-@dataclass(frozen=True)
-class Checkpoint:
-    node_id: str
-    slot_id: int
-    filename: str
-    n_tokens: int
-    n_bytes: int
-    created_at: float
+class CheckpointError(RuntimeError):
+    pass
 
 
-def checkpoint_filename(node_id, slot_id, created_at):
+class BlobNotFound(CheckpointError):
+    pass
 
-    # llama.cpp rejects path separators
-    safe_node = re.sub(r"[^A-Za-z0-9_.-]", "_", node_id)
 
-    return f"{safe_node}-slot{slot_id}-{int(created_at * 1000)}.bin"
+def blob_name(node_id, slot_id):
+
+    # One name per node and slot, overwritten by each checkpoint, so the latest
+    # is always where a restarted node or a failover peer expects it. Only
+    # [A-Za-z0-9_-] from node_id, so the name can never leave its directory.
+    return f"{re.sub(r'[^A-Za-z0-9_-]', '_', node_id)}-slot{int(slot_id)}.bin"
