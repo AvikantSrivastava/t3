@@ -80,7 +80,7 @@ The harness serves its own `/metrics` while it runs: requests by outcome,
 latency and TTFT histograms, in-flight requests, offered rate, answers per
 worker, each agent's view of each node, and the kill and restart events.
 Prometheus scrapes it along with the engines, node-exporter (host and AMD GPU)
-and cAdvisor (containers). The Grafana dashboard "T3 live" shows it all on one
+and cAdvisor (containers). The Grafana dashboard "T3 Mission Control" shows it all on one
 page, with each run and each kill or restart marked.
 
 The live view is for watching and the demo. Reported numbers come from the

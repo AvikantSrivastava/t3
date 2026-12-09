@@ -1,7 +1,7 @@
 # Live metrics for the cluster and the benchmark harness.
 #
 #   docker compose -f compose/observability.compose.yml up -d
-#   Grafana    http://<host>:3000   (dashboard "T3 live"; anonymous view, admin/admin to edit)
+#   Grafana    http://<host>:3000   (dashboard "T3 Mission Control"; anonymous view, admin/admin to edit)
 #   Prometheus http://<host>:9090
 #
 # Joins the inference cluster's network to scrape the engines by name, so start
@@ -34,7 +34,7 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/t3-live.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/mission-control.json
       GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 1s
       GF_ANALYTICS_REPORTING_ENABLED: "false"
     volumes:

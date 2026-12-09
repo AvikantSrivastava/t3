@@ -52,7 +52,7 @@ Use llama-server `--temp 0` so E2's answers match on both paths. Ctrl-C keeps wh
 | `metrics.jsonl` | Prometheus: engines, GPU, containers |
 | `summary.json` | the experiment's numbers |
 
-## Live metrics (contract with `observability/grafana/dashboards/t3-live.json`)
+## Live metrics (contract with `observability/grafana/dashboards/mission-control.json`)
 
 `t3_bench_` + `requests_total`, `request_latency_seconds`, `ttft_seconds`, `output_tokens_total`,
 `inflight`, `offered_rate`, `concurrency`, `run_active`, `events_total{kind,node}`,

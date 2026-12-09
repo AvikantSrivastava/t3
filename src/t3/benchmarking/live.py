@@ -1,6 +1,6 @@
 """Live metrics the harness publishes for Prometheus, so Grafana can show a
 benchmark as it runs. Names are the contract with the demo dashboard
-(observability/grafana/dashboards/t3-live.json): change both together.
+(observability/grafana/dashboards/mission-control.json): change both together.
 
 Exact numbers for the write-up come from requests.jsonl, not from these.
 """
