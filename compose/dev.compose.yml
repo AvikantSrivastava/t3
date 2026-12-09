@@ -5,8 +5,12 @@ x-node-env: &node-env
   ALLOWED_ENGINE_URLS: http://node-1:8000,http://node-2:8000,http://node-3:8000
   ROUTING_ENABLED: "false"
   CHECKPOINTING_ENABLED: "true"
-  # Checkpoint blobs go to the bastion's dev blob store
-  BLOB_STORE_URL: http://bastion:8080
+  BLOB_STORE_URL: http://blobstore:7070
+  BLOB_STORE_BUCKET: kv-cache
+  AWS_ACCESS_KEY_ID: t3dev
+  AWS_SECRET_ACCESS_KEY: t3dev-secret
+  AWS_REGION: us-east-1
+  CHECKPOINT_INTERVAL_SECONDS: "30"
   GOSSIP_INTERVAL_SECONDS: "5"
   SUSPECT_TIMEOUT_SECONDS: "3"
   LOG_LEVEL: INFO
@@ -16,7 +20,10 @@ x-node: &node
     context: ..
     dockerfile: Dockerfile
     target: dev-node
+    args:
+      EXTRAS: --extra s3
   image: t3-node:dev
+  depends_on: [blobstore]
 
 # Model type per node (small or large), e.g. NODE3_MODEL_TYPE=small docker compose ...
 # Keep at least 2 nodes of each type: an agent never routes to its own engine.
@@ -54,6 +61,16 @@ services:
       ENGINE_URL: http://node-3:8000
       ADVERTISE_URL: http://node-3:9000
 
+  blobstore:
+    image: versity/versitygw:latest
+    environment:
+      ROOT_ACCESS_KEY: t3dev
+      ROOT_SECRET_KEY: t3dev-secret
+      VGW_BACKEND: posix
+      VGW_BACKEND_ARG: /data
+    volumes:
+      - blobs:/data
+
   bastion:
     build:
       context: ../dev/bastion
@@ -62,7 +79,7 @@ services:
     environment:
       NODES: node-1 node-2 node-3
     volumes:
-      - blobs:/var/lib/t3/blobs
+      - blobs:/var/lib/t3/blobs:ro
 
 volumes:
   blobs:
