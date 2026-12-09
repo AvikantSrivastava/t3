@@ -105,6 +105,7 @@ uv run gossip             # agent with routing + checkpointing off
 uv run gateway            # gateway; GATEWAY_PORT default 7000
 uv run fake-engine --port 8201                     # llama.cpp stand-in
 uv run chatter --hf-dataset tatsu-lab/alpaca --nodes localhost:4001 localhost:4002  # load test; --help
+uv run chatter --long-context --nodes localhost:4001   # 20 min growing conversation per node
 uv run --env-file dev/env/node-1.env gossip        # local node 1 (see dev/env/)
 uv add <pkg>               # runtime dependency
 uv add --optional routing <pkg>   # routing-only dependency
