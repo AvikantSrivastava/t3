@@ -40,4 +40,4 @@ post "checkpoint    " localhost:19001/checkpoints/slots/0
 post "restore→node-2" localhost:19002/checkpoints/slots/0/restore '{"node":"node-1"}'
 ask  "node-2 warm   " localhost:4002
 ask  "node-3 cold   " localhost:4003
-docker compose -f "$COMPOSE" exec bastion ls -lh /var/lib/t3/blobs
+docker compose -f "$COMPOSE" exec bastion ls -lh /var/lib/t3/blobs/kv-cache
