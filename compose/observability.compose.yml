@@ -1,0 +1,82 @@
+# Live metrics for the cluster and the benchmark harness.
+#
+#   docker compose -f compose/observability.compose.yml up -d
+#   Grafana    http://<host>:3000   (dashboard "T3 live"; anonymous view, admin/admin to edit)
+#   Prometheus http://<host>:9090
+#
+# Joins the inference cluster's network to scrape the engines by name, so start
+# that first. Another cluster project: T3_NETWORK=<project>_default.
+# The harness (`uv run bench`) runs on the host and serves :9464, reached here
+# as host.docker.internal.
+name: t3-observability
+
+services:
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-lifecycle
+    ports: ["9090:9090"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ../observability/prometheus:/etc/prometheus:ro,Z
+      - prometheus:/prometheus
+    networks: [default, cluster]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    ports: ["3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/t3-live.json
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 1s
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro,Z
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro,Z
+      - grafana:/var/lib/grafana
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+  # Host CPU, memory, and the AMD GPU through the DRM collector (busy %, VRAM)
+  # and hwmon (power, temperature). Host network so it sees the real host.
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    command:
+      - --path.rootfs=/host
+      - --collector.drm
+      - --web.listen-address=:9100
+    network_mode: host
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    restart: unless-stopped
+
+  # Per-container CPU and memory (the engines, agents, blob store).
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    privileged: true
+    devices: ["/dev/kmsg"]
+    command: ["--docker_only=true", "--housekeeping_interval=2s", "--store_container_labels=false"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    restart: unless-stopped
+
+networks:
+  cluster:
+    name: ${T3_NETWORK:-t3-inference_default}
+    external: true
+
+volumes:
+  prometheus:
+  grafana:
