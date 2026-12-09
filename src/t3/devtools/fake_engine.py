@@ -49,7 +49,7 @@ class EngineState:
             slot = dict(self.slots[slot_id])
 
         header = json.dumps(slot).encode()
-        padding = random.randbytes(slot["n_tokens"] * BYTES_PER_TOKEN)
+        padding = random.Random(header).randbytes(slot["n_tokens"] * BYTES_PER_TOKEN)
         data = MAGIC + struct.pack("<I", len(header)) + header + padding
 
         self.slot_save_path.mkdir(parents=True, exist_ok=True)
