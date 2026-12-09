@@ -2,12 +2,35 @@
 
 Black-box benchmarks of a running T3 cluster. Design: `docs/benchmarking-proposal.md`.
 
+```mermaid
+flowchart LR
+  bench(["bench<br/>E1–E6"])
+
+  subgraph T3["T3 cluster"]
+    direction LR
+    gw["gateway"] --> agents["agents<br/>SWIM gossip"] --> engines["llama-server"]
+  end
+
+  subgraph OBS["Observability"]
+    direction TB
+    prom[("Prometheus")] --> graf["Grafana<br/>Mission Control"]
+    nodeexp["node-exporter<br/>GPU · host"] --> prom
+    cadv["cAdvisor<br/>containers"] --> prom
+  end
+
+  bench -->|"queries · E2 E3 E5"| gw
+  bench -->|"direct · E1 E2 E6"| engines
+  bench -.->|"poll /swim/members · 100 ms"| agents
+  bench ==>|"kill / start · E4 E5"| T3
+
+  bench -.->|"live /metrics"| prom
+  engines -.->|"/metrics"| prom
+
+  bench --> results[("results/run-id/")]
+  prom -->|"run-window export"| results
 ```
-bench ──HTTP──▶ gateway / agents / engines        requests, /swim/members
-  │ └─docker──▶ containers                        kill / start (E4, E5)
-  │ :9464/metrics ◀── Prometheus ──▶ Grafana :3000 (live, run + kill markers)
-  └─▶ results/<run>/  ◀── Prometheus export of the run window
-```
+
+Solid: requests · dotted: metrics and polling · thick: fault injection.
 
 ## Run
 
