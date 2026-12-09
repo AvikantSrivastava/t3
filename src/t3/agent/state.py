@@ -17,7 +17,7 @@ class AgentState:
         self.config = config
         self.node_id = config.node_id
         self.worker = create_worker(
-            config.node_id, config.model_type, config.engine_url
+            config.node_id, config.model_type, config.engine_url, config.advertise_url
         )
         self.gossip_workers = []
         self.lock = Lock()
@@ -71,6 +71,9 @@ class AgentState:
 
             if worker["id"] in seen_ids:
                 raise ValueError("Duplicate worker ID")
+
+            if worker.get("agent_url") not in self.config.peer_router_urls:
+                worker["agent_url"] = None
 
             seen_ids.add(worker["id"])
             allowed_workers.append(worker)

@@ -40,18 +40,16 @@ def route(payload: RouteInput, request: Request, state: State):
     if not payload.text.strip():
         raise HTTPException(status_code=422, detail="Query must not be blank")
 
-    workers = state.fresh_workers()
-
-    if not workers:
+    if not state.fresh_workers():
         raise HTTPException(status_code=503, detail="No fresh gossip snapshot")
 
     try:
         result = route_request(
             payload.text,
             state.node_id,
-            workers,
+            state.fresh_workers,
             classify=request.app.state.classify,
-            send=request.app.state.send,
+            engine=request.app.state.engine,
         )
 
     except NoEligibleWorker as exc:

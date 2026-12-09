@@ -19,7 +19,7 @@ def start_thread(target, name):
     return thread
 
 
-def create_app(config=None, classify=None, send=None):
+def create_app(config=None, classify=None):
 
     config = config or load_config()
 
@@ -34,13 +34,13 @@ def create_app(config=None, classify=None, send=None):
 
         if config.routing_enabled:
             from t3.routing.infrastructure import complexity_classifier
-            from t3.routing.infrastructure.inference_client import send_request
+            from t3.routing.infrastructure.inference_client import EngineClient
 
             if classify is None:
                 complexity_classifier.load_classifier(config.classifier_model)
 
             app.state.classify = classify or complexity_classifier.classify_query
-            app.state.send = send or send_request
+            app.state.engine = EngineClient()
 
         threads = [
             start_thread(state.refresh_metrics, "local-metrics"),

@@ -110,6 +110,7 @@ def test_route_sends_query_to_matching_engine(
         "complexity": label,
         "worker": expected_worker,
         "model_type": model_type,
+        "failed_workers": [],
         "proxy": "proxy",
     }
 
@@ -185,6 +186,7 @@ def test_gateway_returns_routing_decision(monkeypatch):
         "worker": "node-2",
         "model_type": "small",
         "proxy": "node-1",
+        "failed_workers": [],
     }
     monkeypatch.setattr(
         proxy_client.requests,

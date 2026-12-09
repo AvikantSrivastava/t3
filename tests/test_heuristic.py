@@ -1,6 +1,5 @@
 import pytest
 
-from t3.routing.application.route_request import route_request
 from t3.routing.domain.heuristic import NoEligibleWorker, select_worker
 
 
@@ -38,16 +37,3 @@ def test_no_eligible_worker():
 def test_unknown_label():
     with pytest.raises(ValueError):
         select_worker("weird", "proxy", WORKERS)
-
-
-def test_route_request_uses_injected_ports():
-    result = route_request(
-        "hi",
-        "proxy",
-        WORKERS,
-        classify=lambda text: "medium",
-        send=lambda text, w: f"{w['id']}:{text}",
-    )
-    assert result.answer == "idle:hi"
-    assert result.complexity == "MEDIUM"
-    assert (result.worker, result.model_type) == ("idle", "small")

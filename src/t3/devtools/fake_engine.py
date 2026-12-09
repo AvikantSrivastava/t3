@@ -167,11 +167,49 @@ class FakeEngine(BaseHTTPRequestHandler):
                 {"choices": [{"message": {"role": "assistant", "content": answer}}]},
             )
 
+        elif url.path == "/apply-template":
+            self._json(
+                200, {"prompt": "\n".join(m["content"] for m in body["messages"])}
+            )
+
+        elif url.path == "/completion":
+            prompt, *tokens = body["prompt"]
+            self._complete(prompt, tokens, body["n_predict"])
+
         elif match := SLOT_PATH.fullmatch(url.path):
             self._slot_action(int(match[1]), parse_qs(url.query), body)
 
         else:
             self._json(404, {"error": "not found"})
+
+    def _complete(self, prompt, tokens, n_predict):
+
+        answer = f"[{self.server.name}] echo: {prompt}"
+        words = [
+            word if i == 0 else f" {word}" for i, word in enumerate(answer.split(" "))
+        ]
+        start = len(tokens)
+        segment = words[start : start + n_predict]
+        finished = start + len(segment) >= len(words)
+
+        self.engine.remember(0, prompt + "".join(words[: start + len(segment)]))
+        self.engine.count(prompt, "".join(segment))
+
+        chunks = [
+            {"content": word, "tokens": [start + i], "stop": False}
+            for i, word in enumerate(segment)
+        ]
+        chunks.append(
+            {
+                "content": "",
+                "tokens": [],
+                "stop": True,
+                "stop_type": "eos" if finished else "limit",
+                "tokens_predicted": len(segment),
+            }
+        )
+        events = "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in chunks)
+        self._send(200, events, "text/event-stream")
 
     def _slot_action(self, slot_id, query, body):
 

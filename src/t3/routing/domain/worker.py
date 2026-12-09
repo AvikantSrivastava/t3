@@ -1,9 +1,10 @@
-def create_worker(node_id, model_type, url):
+def create_worker(node_id, model_type, url, agent_url=None):
 
     return {
         "id": node_id,
         "model_type": model_type,
         "url": url,
+        "agent_url": agent_url,
         "healthy": None,
         "processing": None,
         "deferred": None,
