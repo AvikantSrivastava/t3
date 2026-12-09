@@ -1,53 +1,50 @@
-import time
+from pathlib import Path
 
-from t3.checkpointing.domain.checkpoint import Checkpoint, checkpoint_filename
-
-
-class CheckpointNotFound(LookupError):
-    pass
+from t3.checkpointing.domain.checkpoint import CheckpointError, blob_name
 
 
 class CheckpointService:
-    def __init__(self, node_id, slots, store, clock=time.time):
+    """Copies slot KV caches between the engine and the blob store.
+
+    The engine reads and writes slot files in slot_dir (its --slot-save-path),
+    which the agent shares because it runs in the same pod.
+    """
+
+    def __init__(self, node_id, slots, blobs, slot_dir):
 
         self.node_id = node_id
         self.slots = slots
-        self.store = store
-        self.clock = clock
+        self.blobs = blobs
+        self.slot_dir = Path(slot_dir)
 
     def checkpoint(self, slot_id):
 
-        created_at = self.clock()
+        name = blob_name(self.node_id, slot_id)
+        saved = self.slots.save(slot_id, name)
+        path = self.slot_dir / name
 
-        filename = checkpoint_filename(self.node_id, slot_id, created_at)
+        if not path.is_file():
+            raise CheckpointError(
+                f"{path} is missing: the agent must share the engine's --slot-save-path"
+            )
 
-        result = self.slots.save(slot_id, filename)
+        return {
+            "name": name,
+            "n_tokens": saved.get("n_saved", 0),
+            "n_bytes": self.blobs.upload(name, path),
+            # The engine's own save time, to tell it apart from the upload
+            "save_ms": saved.get("timings", {}).get("save_ms"),
+        }
 
-        checkpoint = Checkpoint(
-            node_id=self.node_id,
-            slot_id=slot_id,
-            filename=filename,
-            n_tokens=int(result.get("n_saved", 0)),
-            n_bytes=int(result.get("n_written", 0)),
-            created_at=created_at,
+    def restore(self, slot_id, from_node=None, from_slot=None):
+
+        # Defaults restore this node's own slot, e.g. after a restart
+        name = blob_name(
+            from_node or self.node_id, slot_id if from_slot is None else from_slot
         )
 
-        self.store.add(checkpoint)
+        # Always fetch: a local copy may be older than the blob store's
+        self.slot_dir.mkdir(parents=True, exist_ok=True)
+        self.blobs.download(name, self.slot_dir / name)
 
-        return checkpoint
-
-    def restore(self, slot_id, filename=None):
-
-        if filename is None:
-            latest = self.store.latest(self.node_id, slot_id)
-
-            if latest is None:
-                raise CheckpointNotFound(f"No checkpoint for slot {slot_id}")
-
-            filename = latest.filename
-
-        return self.slots.restore(slot_id, filename)
-
-    def list(self):
-
-        return self.store.all()
+        return self.slots.restore(slot_id, name)

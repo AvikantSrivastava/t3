@@ -51,6 +51,8 @@ class AgentState:
 
             worker["deferred"] = None
 
+            worker["engine_metrics"] = None
+
         return worker
 
     def is_fresh(self, worker):

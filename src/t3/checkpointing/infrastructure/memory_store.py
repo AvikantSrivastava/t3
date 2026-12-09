@@ -1,29 +1,31 @@
 from threading import Lock
 
+from t3.checkpointing.domain.checkpoint import BlobNotFound
 
-class InMemoryCheckpointStore:
+
+class InMemoryBlobStore:
+    """Blob store for tests and for agents without BLOB_STORE_URL."""
+
     def __init__(self):
 
-        self._checkpoints = []
+        self._blobs = {}
         self._lock = Lock()
 
-    def add(self, checkpoint):
+    def upload(self, name, path):
+
+        data = path.read_bytes()
 
         with self._lock:
-            self._checkpoints.append(checkpoint)
+            self._blobs[name] = data
 
-    def latest(self, node_id, slot_id):
+        return len(data)
 
-        with self._lock:
-            matches = [
-                c
-                for c in self._checkpoints
-                if c.node_id == node_id and c.slot_id == slot_id
-            ]
-
-        return max(matches, key=lambda c: c.created_at, default=None)
-
-    def all(self):
+    def download(self, name, path):
 
         with self._lock:
-            return list(self._checkpoints)
+            data = self._blobs.get(name)
+
+        if data is None:
+            raise BlobNotFound(name)
+
+        path.write_bytes(data)

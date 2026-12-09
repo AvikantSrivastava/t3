@@ -1,4 +1,8 @@
+import math
+
 import requests
+
+PREFIX = "llamacpp:"
 
 
 def collect_metrics(engine_url):
@@ -7,18 +11,33 @@ def collect_metrics(engine_url):
 
     response.raise_for_status()
 
-    metrics = {}
+    return parse_metrics(response.text)
 
-    for line in response.text.splitlines():
-        if line.startswith("llamacpp:requests_processing "):
-            values = line.split()
-            metrics["processing"] = int(float(values[1]))
 
-        elif line.startswith("llamacpp:requests_deferred "):
-            values = line.split()
-            metrics["deferred"] = int(float(values[1]))
+def parse_metrics(text):
 
-    if "processing" not in metrics or "deferred" not in metrics:
+    engine = {}
+
+    for line in text.splitlines():
+        if not line.startswith(PREFIX):
+            continue
+
+        parts = line.split()
+
+        try:
+            value = float(parts[1])
+        except IndexError, ValueError:
+            continue
+
+        # NaN/inf cannot be sent as JSON
+        if math.isfinite(value):
+            engine[parts[0].removeprefix(PREFIX)] = value
+
+    if "requests_processing" not in engine or "requests_deferred" not in engine:
         raise ValueError("Required metrics are missing")
 
-    return metrics
+    return {
+        "processing": int(engine["requests_processing"]),
+        "deferred": int(engine["requests_deferred"]),
+        "engine": engine,
+    }

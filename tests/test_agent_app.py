@@ -61,4 +61,5 @@ def test_routing_disabled_means_no_route(client):
 def test_checkpointing_endpoints_mount_when_enabled():
     app = create_app(replace(BASE, checkpointing_enabled=True))
     with TestClient(app) as c:
-        assert c.get("/checkpoints").json() == []
+        # Mounted (not 404); the fake engine URL is unreachable, hence 502
+        assert c.get("/checkpoints/slots").status_code == 502

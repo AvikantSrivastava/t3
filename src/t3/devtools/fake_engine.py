@@ -1,10 +1,106 @@
 import json
 import os
 import random
+import re
+import struct
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Lock
+from urllib.parse import parse_qs, urlsplit
+
+# Fake KV-cache file: magic, header length, JSON header, then padding sized
+# like a real cache so transfers behave realistically
+MAGIC = b"T3FAKEKV"
+BYTES_PER_TOKEN = 4096
+
+# Same rule as llama.cpp's fs_validate_filename, roughly
+VALID_FILENAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,254}")
+SLOT_PATH = re.compile(r"/slots/(\d+)")
+
+
+class EngineState:
+    def __init__(self, slot_save_path, n_slots):
+
+        self.slot_save_path = Path(slot_save_path)
+        self.lock = Lock()
+        self.slots = [{"prompt": "", "n_tokens": 0} for _ in range(n_slots)]
+        self.prompt_tokens = 0
+        self.predicted_tokens = 0
+
+    def describe(self):
+
+        with self.lock:
+            return [
+                {"id": i, "is_processing": False, "n_ctx": 8192, **slot}
+                for i, slot in enumerate(self.slots)
+            ]
+
+    def count(self, prompt, answer):
+
+        with self.lock:
+            self.prompt_tokens += len(prompt.split())
+            self.predicted_tokens += len(answer.split())
+
+    def remember(self, slot_id, prompt):
+
+        with self.lock:
+            self.slots[slot_id] = {"prompt": prompt, "n_tokens": len(prompt.split())}
+
+    def save(self, slot_id, filename):
+
+        with self.lock:
+            slot = dict(self.slots[slot_id])
+
+        header = json.dumps(slot).encode()
+        padding = random.randbytes(slot["n_tokens"] * BYTES_PER_TOKEN)
+        data = MAGIC + struct.pack("<I", len(header)) + header + padding
+
+        self.slot_save_path.mkdir(parents=True, exist_ok=True)
+        (self.slot_save_path / filename).write_bytes(data)
+
+        return {
+            "id_slot": slot_id,
+            "filename": filename,
+            "n_saved": slot["n_tokens"],
+            "n_written": len(data),
+        }
+
+    def restore(self, slot_id, filename):
+
+        data = (self.slot_save_path / filename).read_bytes()
+
+        if not data.startswith(MAGIC):
+            raise ValueError("not a slot save file")
+
+        (length,) = struct.unpack_from("<I", data, len(MAGIC))
+        start = len(MAGIC) + 4
+        slot = json.loads(data[start : start + length])
+
+        with self.lock:
+            self.slots[slot_id] = slot
+
+        return {
+            "id_slot": slot_id,
+            "filename": filename,
+            "n_restored": slot["n_tokens"],
+            "n_read": len(data),
+        }
+
+    def erase(self, slot_id):
+
+        with self.lock:
+            n_erased = self.slots[slot_id]["n_tokens"]
+            self.slots[slot_id] = {"prompt": "", "n_tokens": 0}
+
+        return {"id_slot": slot_id, "n_erased": n_erased}
 
 
 class FakeEngine(BaseHTTPRequestHandler):
+    @property
+    def engine(self):
+
+        return self.server.engine
+
     def _send(self, status, body, content_type="application/json"):
 
         data = body.encode()
@@ -13,6 +109,10 @@ class FakeEngine(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def _json(self, status, body):
+
+        self._send(status, json.dumps(body))
 
     def do_GET(self):
 
@@ -23,47 +123,85 @@ class FakeEngine(BaseHTTPRequestHandler):
                 (
                     f"llamacpp:requests_processing {processing}\n"
                     f"llamacpp:requests_deferred {deferred}\n"
+                    f"llamacpp:prompt_tokens_total {self.engine.prompt_tokens}\n"
+                    f"llamacpp:tokens_predicted_total {self.engine.predicted_tokens}\n"
                 ),
                 "text/plain",
             )
 
         elif self.path == "/health":
-            self._send(200, json.dumps({"status": "ok"}))
+            self._json(200, {"status": "ok"})
+
+        elif self.path == "/slots":
+            self._json(200, self.engine.describe())
 
         else:
-            self._send(404, json.dumps({"error": "not found"}))
+            self._json(404, {"error": "not found"})
 
     def do_POST(self):
 
         length = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(length) or b"{}")
+        url = urlsplit(self.path)
 
-        if self.path == "/v1/chat/completions":
+        if url.path == "/v1/chat/completions":
             text = body["messages"][-1]["content"]
-            self._send(
+            answer = f"[{self.server.name}] echo: {text}"
+
+            # Like llama.cpp, the slot keeps the conversation in its cache
+            slot_id = body.get("id_slot", -1)
+            slot_id = slot_id if 0 <= slot_id < len(self.engine.slots) else 0
+            prompt = "\n".join(m["content"] for m in body["messages"])
+            self.engine.remember(slot_id, f"{prompt}\n{answer}")
+            self.engine.count(prompt, answer)
+
+            if body.get("stream"):  # OpenAI SSE, one word per chunk, as chatter expects
+                chunks = [{"choices": [{"delta": {"content": w + " "}}]} for w in answer.split()]
+                events = [f"data: {json.dumps(c)}\n\n" for c in chunks] + ["data: [DONE]\n\n"]
+                self._send(200, "".join(events), "text/event-stream")
+                return
+
+            self._json(
                 200,
-                json.dumps(
-                    {
-                        "choices": [
-                            {
-                                "message": {
-                                    "role": "assistant",
-                                    "content": f"[{self.server.name}] echo: {text}",
-                                }
-                            }
-                        ]
-                    }
-                ),
+                {"choices": [{"message": {"role": "assistant", "content": answer}}]},
             )
 
+        elif match := SLOT_PATH.fullmatch(url.path):
+            self._slot_action(int(match[1]), parse_qs(url.query), body)
+
         else:
-            self._send(404, json.dumps({"error": "not found"}))
+            self._json(404, {"error": "not found"})
+
+    def _slot_action(self, slot_id, query, body):
+
+        action = query.get("action", [""])[0]
+        filename = body.get("filename", "")
+
+        if slot_id >= len(self.engine.slots):
+            return self._json(400, {"error": "Invalid slot ID"})
+
+        if action in {"save", "restore"} and not VALID_FILENAME.fullmatch(filename):
+            return self._json(400, {"error": "Invalid filename"})
+
+        try:
+            if action == "save":
+                result = self.engine.save(slot_id, filename)
+            elif action == "restore":
+                result = self.engine.restore(slot_id, filename)
+            elif action == "erase":
+                result = self.engine.erase(slot_id)
+            else:
+                return self._json(400, {"error": "Invalid action"})
+        except (OSError, ValueError) as exc:
+            return self._json(400, {"error": f"Unable to {action} slot: {exc}"})
+
+        self._json(200, result)
 
     def log_message(self, *args):
         pass
 
 
-def make_server(host, port, name=None):
+def make_server(host, port, name=None, slot_save_path=None, n_slots=4):
 
     # The name goes into every answer, so you can see which engine replied
     if name is None:
@@ -71,13 +209,20 @@ def make_server(host, port, name=None):
         model_type = os.getenv("MODEL_TYPE")
         name = f"{node_id} {model_type}" if model_type else node_id
 
+    slot_save_path = slot_save_path or os.getenv("SLOT_SAVE_PATH", "/var/lib/t3/slots")
+
     server = ThreadingHTTPServer((host, port), FakeEngine)
     server.name = name
+    server.engine = EngineState(slot_save_path, n_slots)
     return server
 
 
-def serve(host, port, name=None):
+def serve(host, port, name=None, slot_save_path=None, n_slots=4):
 
-    server = make_server(host, port, name)
-    print(f"Fake llama.cpp engine {server.name} on http://{host}:{port}", flush=True)
+    server = make_server(host, port, name, slot_save_path, n_slots)
+    print(
+        f"Fake llama.cpp engine {server.name} on http://{host}:{port}, "
+        f"{n_slots} slots saved to {server.engine.slot_save_path}",
+        flush=True,
+    )
     server.serve_forever()

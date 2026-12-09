@@ -68,16 +68,29 @@ def fake_engine():
         "--port", type=int, default=int(os.getenv("ENGINE_PORT", "8000"))
     )
     parser.add_argument(
+        "--slot-save-path",
+        default=os.getenv("SLOT_SAVE_PATH", "/var/lib/t3/slots"),
+        help="Directory for slot save files, like llama-server's",
+    )
+    parser.add_argument("--parallel", type=int, default=4, help="Number of slots")
+    parser.add_argument(
         "--name", help="shown in every answer (default: $NODE_ID $MODEL_TYPE)"
     )
     args = parser.parse_args()
 
-    serve_engine(args.host, args.port, args.name)
+    serve_engine(args.host, args.port, args.name, args.slot_save_path, args.parallel)
 
 
 def chatter():
 
     from t3.devtools.chatter import main
+
+    main()
+
+
+def kvbench():
+
+    from t3.devtools.kvbench import main
 
     main()
 
