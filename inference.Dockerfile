@@ -10,11 +10,13 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     PATH="/opt/t3/.venv/bin:$PATH"
 
+ARG EXTRAS=""
+
 COPY pyproject.toml uv.lock README.md LICENSE ./
-RUN uv sync --locked --no-install-project
+RUN uv sync --locked --no-install-project $EXTRAS
 
 COPY src ./src
-RUN uv sync --locked
+RUN uv sync --locked $EXTRAS
 
 COPY dev/inference-entrypoint.sh /usr/local/bin/t3-node
 
