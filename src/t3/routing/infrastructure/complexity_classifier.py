@@ -1,4 +1,3 @@
-import time
 from threading import Lock
 
 from t3.routing.domain.complexity import LABELS
@@ -21,15 +20,15 @@ def load_classifier(model_name=MODEL_NAME):
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
         tokenizer = AutoTokenizer.from_pretrained(model_name)
-
         model = AutoModelForSequenceClassification.from_pretrained(model_name)
 
-        # Fail at startup, not on every query, if the model speaks other labels
-        unknown = {str(l).upper() for l in model.config.id2label.values()} - LABELS
-        if unknown:
+        model_labels = {str(label).upper() for label in model.config.id2label.values()}
+        unmapped_labels = model_labels - LABELS
+
+        if unmapped_labels:
             raise ValueError(
                 f"Classifier {model_name} has labels the router cannot map:"
-                f" {sorted(unknown)}; update routing/domain/complexity.py"
+                f" {sorted(unmapped_labels)}; update routing/domain/complexity.py"
             )
 
         model.eval()
@@ -51,21 +50,3 @@ def classify_query(text):
     predicted_class_id = torch.argmax(outputs.logits, dim=1).item()
 
     return _model.config.id2label[predicted_class_id]
-
-
-if __name__ == "__main__":
-    while True:
-        text = input("Enter query: ")
-
-        if text.lower() == "exit":
-            break
-
-        start = time.perf_counter()
-
-        label = classify_query(text)
-
-        end = time.perf_counter()
-
-        print("Predicted complexity:", label)
-
-        print("Routing latency:", (end - start) * 1000, "ms")

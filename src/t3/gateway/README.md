@@ -16,7 +16,7 @@ curl -X POST http://localhost:7000/query \
 
 ## Request flow
 
-Gateway `main.py` receives text -> `GatewayRouter.route_request(text)` -> `select_proxy()` reserves a round-robin starting index -> `check_proxy_ready()` calls peer `GET /ready` -> returns `selected_proxy` URL -> `send_request()` calls peer `POST /route` with `{"text": text}` -> peer returns `{"answer": "..."}` -> gateway returns answer.
+Gateway `main.py` receives text -> `GatewayRouter.route_request(text)` -> `select_proxy()` reserves a round-robin starting index -> `is_proxy_ready()` calls peer `GET /ready` -> returns the proxy URL -> `send_request()` calls peer `POST /route` with `{"text": text}` -> peer returns `{"answer": "..."}` -> gateway returns answer.
 
 The existing peer service decides complexity and selects the actual inference worker. The gateway never chooses model type, scrapes llama.cpp metrics or receives gossip snapshots. Each node's `/ready` is a readiness check for fresh remote workers, not a guarantee that every model class is available.
 

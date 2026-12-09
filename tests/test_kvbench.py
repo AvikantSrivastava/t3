@@ -1,7 +1,6 @@
 from t3.devtools.kvbench import analyze
 
-# Your first measured run: 5050-token prompt, 302 MB blob
-RUN = {
+MEASURED_RUN = {
     "tokens": 5113,
     "blob_mb": 302.451064,
     "cold_prompt_s": 4.090419,
@@ -17,7 +16,7 @@ RUN = {
 
 
 def test_analyze_matches_the_measured_run():
-    a = analyze(RUN, [1, 10])
+    a = analyze(MEASURED_RUN, [1, 10])
 
     assert round(a["prefill_speedup"], 1) == 32.1
     assert round(a["end_to_end_speedup"], 1) == 5.2
@@ -25,13 +24,12 @@ def test_analyze_matches_the_measured_run():
 
 
 def test_slow_links_lose_and_break_even_sits_between():
-    a = analyze(RUN, [1, 10])
+    a = analyze(MEASURED_RUN, [1, 10])
 
-    # 2 × 302 MB = 4.84 Gbit over 1 Gbit/s takes longer than recomputing
     assert a["links"][1][1] < 1 < a["links"][10][1]
     assert 1 < a["break_even_gbps"] < 10
 
 
 def test_never_pays_off_when_fixed_costs_exceed_recompute():
-    a = analyze(RUN | {"cold_prompt_s": 0.2}, [100])
+    a = analyze(MEASURED_RUN | {"cold_prompt_s": 0.2}, [100])
     assert a["break_even_gbps"] is None

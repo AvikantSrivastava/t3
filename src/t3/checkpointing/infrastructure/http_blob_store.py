@@ -2,15 +2,14 @@ import requests
 
 from t3.checkpointing.domain.checkpoint import BlobNotFound, CheckpointError
 
+CHUNK_BYTES = 1 << 20
+
 
 class BlobStoreError(CheckpointError):
     pass
 
 
 class HttpBlobStore:
-    """PUT and GET {base_url}/blobs/{name}, streamed so a large KV cache is
-    never held in memory."""
-
     def __init__(self, base_url, timeout=60):
 
         self.base_url = base_url.rstrip("/")
@@ -31,7 +30,7 @@ class HttpBlobStore:
 
     def download(self, name, path):
 
-        partial = path.with_name(f"{path.name}.part")
+        partial_path = path.with_name(f"{path.name}.part")
 
         try:
             with requests.get(
@@ -42,15 +41,14 @@ class HttpBlobStore:
 
                 response.raise_for_status()
 
-                with partial.open("wb") as file:
-                    for chunk in response.iter_content(1 << 20):
+                with partial_path.open("wb") as file:
+                    for chunk in response.iter_content(CHUNK_BYTES):
                         file.write(chunk)
 
-            # Rename only when complete, so the engine never reads half a file
-            partial.replace(path)
+            partial_path.replace(path)
 
         except (requests.RequestException, OSError) as exc:
             raise BlobStoreError(f"Downloading {name} failed") from exc
 
         finally:
-            partial.unlink(missing_ok=True)
+            partial_path.unlink(missing_ok=True)

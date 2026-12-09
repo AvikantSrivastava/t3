@@ -1,31 +1,13 @@
 import logging
-from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
+from pydantic import BaseModel, Field
 
 from t3.agent.http.deps import State
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-
-class WorkerMetadata(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-
-    id: str = Field(min_length=1, max_length=128)
-    model_type: Literal["small", "large"]
-    url: str = Field(max_length=2048)
-    healthy: StrictBool | None
-    processing: StrictInt | None = Field(ge=0)
-    deferred: StrictInt | None = Field(ge=0)
-    engine_metrics: dict[str, float] | None = Field(default=None, max_length=128)
-    observed_at: float | None = Field(ge=0)
-
-
-class GossipSnapshot(BaseModel):
-    gossip_workers: list[WorkerMetadata] = Field(max_length=256)
 
 
 class SwimPing(BaseModel):
@@ -49,11 +31,11 @@ def swim_ping(message: SwimPing, request: Request, state: State):
     except (KeyError, TypeError) as exc:
         raise HTTPException(status_code=422, detail="Malformed gossip table") from exc
 
-    return {"from": state.proxy_id, "members": gossip.table()}
+    return {"from": state.node_id, "members": gossip.table()}
 
 
 @router.post("/swim/ping-req")
-def swim_ping_req(message: SwimPingReq, request: Request, state: State):
+def swim_ping_req(message: SwimPingReq, request: Request):
 
     gossip = request.app.state.gossip
 
@@ -61,8 +43,7 @@ def swim_ping_req(message: SwimPingReq, request: Request, state: State):
         raise HTTPException(status_code=422, detail="Unknown peer")
 
     ok = gossip.send_ping(message.target)
-
-    target = gossip.membership.name_for(message.target)
+    target = gossip.membership.node_id_for(message.target)
 
     logger.info(f"Ping-req: pinged {target} for a peer: {'ok' if ok else 'FAILED'}")
 
@@ -75,26 +56,7 @@ def swim_members(request: Request, state: State):
     gossip = request.app.state.gossip
 
     return {
-        "node_id": state.proxy_id,
+        "node_id": state.node_id,
         "incarnation": gossip.membership.incarnation,
         "members": gossip.table(),
     }
-
-
-@router.get("/local-worker")
-def local_worker(state: State):
-
-    return state.local_worker()
-
-
-@router.put("/gossip")
-def update_gossip(snapshot: GossipSnapshot, state: State):
-
-    gossip_workers = [w.model_dump() for w in snapshot.gossip_workers]
-
-    try:
-        state.replace_gossip_workers(gossip_workers)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-    return {"accepted": len(gossip_workers)}

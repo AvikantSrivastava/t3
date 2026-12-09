@@ -4,8 +4,6 @@ from t3.checkpointing.domain.checkpoint import BlobNotFound
 
 
 class InMemoryBlobStore:
-    """Blob store for tests and for agents without BLOB_STORE_URL."""
-
     def __init__(self):
 
         self._blobs = {}

@@ -2,8 +2,6 @@ import logging
 from dataclasses import dataclass
 
 from t3.routing.domain.heuristic import select_worker
-from t3.routing.infrastructure.complexity_classifier import classify_query
-from t3.routing.infrastructure.inference_client import send_request
 
 logger = logging.getLogger(__name__)
 
@@ -16,22 +14,19 @@ class RouteResult:
     model_type: str
 
 
-def route_request(
-    text, proxy_id, gossip_workers, classify=classify_query, send=send_request
-):
+def route_request(text, own_id, workers, classify, send):
 
     label = classify(text)
 
-    selected_worker = select_worker(label, proxy_id, gossip_workers)
+    worker = select_worker(label, own_id, workers)
 
     logger.info(
-        f"Query complexity {label} -> worker {selected_worker['id']}"
-        f" ({selected_worker['model_type']})"
+        f"Query complexity {label} -> worker {worker['id']} ({worker['model_type']})"
     )
 
     return RouteResult(
-        answer=send(text, selected_worker),
+        answer=send(text, worker),
         complexity=label.upper(),
-        worker=selected_worker["id"],
-        model_type=selected_worker["model_type"],
+        worker=worker["id"],
+        model_type=worker["model_type"],
     )

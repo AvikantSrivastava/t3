@@ -83,7 +83,9 @@ def wait_for(url, procs, timeout):
 def ask(gateway_url, text):
 
     try:
-        response = requests.post(f"{gateway_url}/query", json={"text": text}, timeout=150)
+        response = requests.post(
+            f"{gateway_url}/query", json={"text": text}, timeout=150
+        )
         return response.status_code, response.json()
     except (requests.RequestException, ValueError) as exc:
         return None, {"detail": str(exc)}
@@ -150,8 +152,12 @@ def main():
                 f"{n['id']}-engine",
                 python(
                     "from t3.cli import fake_engine; fake_engine()",
-                    "--host", HOST, "--port", port,
-                    "--name", f"{n['id']} {n['model_type']}",
+                    "--host",
+                    HOST,
+                    "--port",
+                    port,
+                    "--name",
+                    f"{n['id']} {n['model_type']}",
                 ),
                 {},
                 logs,
@@ -192,12 +198,15 @@ def main():
 
         print(f"Starting {len(nodes)} nodes and a gateway; logs in {logs}")
         for n in nodes:
-            print(f"  {n['id']:<7} {n['model_type']:<6} agent {n['agent_url']}  engine {n['engine_url']}")
+            print(
+                f"  {n['id']:<7} {n['model_type']:<6} agent {n['agent_url']}  engine {n['engine_url']}"
+            )
 
-        # Ready means the classifier is loaded and gossip has fresh peer metrics
         for n in nodes:
             if not wait_for(f"{n['agent_url']}/ready", procs, args.startup_timeout):
-                raise SystemExit(f"{n['id']} did not become ready; see {logs}/{n['id']}-agent.log")
+                raise SystemExit(
+                    f"{n['id']} did not become ready; see {logs}/{n['id']}-agent.log"
+                )
 
         if not wait_for(f"{gateway_url}/health", procs, 30):
             raise SystemExit(f"Gateway did not start; see {logs}/gateway.log")

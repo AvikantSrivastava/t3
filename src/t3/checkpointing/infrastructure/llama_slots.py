@@ -8,8 +8,6 @@ class SlotRequestError(CheckpointError):
 
 
 class LlamaSlotClient:
-    """llama-server's slot API (needs --slot-save-path)."""
-
     def __init__(self, engine_url, timeout=60):
 
         self.engine_url = engine_url

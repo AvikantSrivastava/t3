@@ -1,32 +1,22 @@
 from t3.routing.domain.complexity import required_model_type
+from t3.routing.domain.worker import is_routable, queue_length
 
 
 class NoEligibleWorker(RuntimeError):
     pass
 
 
-def select_worker(label, proxy_id, gossip_workers):
+def select_worker(label, own_id, workers):
 
     model_type = required_model_type(label)
 
-    candidates = []
-
-    for worker in gossip_workers:
-        if worker["id"] == proxy_id:
-            continue
-
-        if not worker["healthy"]:
-            continue
-
-        if worker["model_type"] != model_type:
-            continue
-
-        if worker["processing"] is None or worker["deferred"] is None:
-            continue
-
-        candidates.append(worker)
+    candidates = [
+        worker
+        for worker in workers
+        if worker["model_type"] == model_type and is_routable(worker, own_id)
+    ]
 
     if not candidates:
         raise NoEligibleWorker("No eligible workers available")
 
-    return min(candidates, key=lambda worker: worker["processing"] + worker["deferred"])
+    return min(candidates, key=queue_length)

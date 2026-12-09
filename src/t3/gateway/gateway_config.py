@@ -4,15 +4,20 @@ from urllib.parse import urlsplit
 
 
 def required_env(name):
+
     value = os.getenv(name, "").strip()
+
     if not value:
         raise ValueError(f"Missing environment variable: {name}")
+
     return value
 
 
-def proxy_address(url):
+def http_origin(url):
+
     url = url.strip().rstrip("/")
     parsed = urlsplit(url)
+
     if (
         parsed.scheme not in {"http", "https"}
         or not parsed.hostname
@@ -25,6 +30,7 @@ def proxy_address(url):
         or any(char.isspace() for char in url)
     ):
         raise ValueError("Proxy URL must be an HTTP(S) origin")
+
     return url
 
 
@@ -34,10 +40,15 @@ class GatewayConfig:
 
 
 def load_config():
+
     proxy_urls = []
-    for url in required_env("GATEWAY_PROXY_URLS").split(","):
-        proxy_url = proxy_address(url)
+
+    for raw_url in required_env("GATEWAY_PROXY_URLS").split(","):
+        proxy_url = http_origin(raw_url)
+
         if proxy_url in proxy_urls:
             raise ValueError("Duplicate proxy URL")
+
         proxy_urls.append(proxy_url)
+
     return GatewayConfig(tuple(proxy_urls))

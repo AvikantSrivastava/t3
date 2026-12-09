@@ -7,25 +7,22 @@ from t3.agent.http.deps import State
 router = APIRouter()
 
 
-def iso(ts):
+def iso_timestamp(seconds):
 
-    if not isinstance(ts, int | float):
+    if not isinstance(seconds, int | float):
         return None
 
-    return datetime.fromtimestamp(ts, UTC).isoformat(timespec="milliseconds")
+    return datetime.fromtimestamp(seconds, UTC).isoformat(timespec="milliseconds")
 
 
 @router.get("/cluster/metrics")
 def cluster_metrics(request: Request, state: State):
-    """Every node's llama.cpp metrics as this node knows them through gossip."""
 
     table = request.app.state.gossip.table()
-
     nodes = []
 
     for node_id in sorted(table):
         entry = table[node_id]
-        # Peer entries arrive unvalidated over /swim/ping, so read defensively
         worker = entry.get("worker") if isinstance(entry.get("worker"), dict) else {}
 
         nodes.append(
@@ -34,13 +31,13 @@ def cluster_metrics(request: Request, state: State):
                 "status": entry.get("status"),
                 "model_type": worker.get("model_type"),
                 "healthy": worker.get("healthy"),
-                "observed_at": iso(worker.get("observed_at")),
+                "observed_at": iso_timestamp(worker.get("observed_at")),
                 "engine_metrics": worker.get("engine_metrics"),
             }
         )
 
     return {
-        "served_by": state.proxy_id,
-        "generated_at": iso(datetime.now(UTC).timestamp()),
+        "served_by": state.node_id,
+        "generated_at": iso_timestamp(datetime.now(UTC).timestamp()),
         "nodes": nodes,
     }
