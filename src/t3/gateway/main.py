@@ -1,15 +1,10 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import BaseModel, Field
 
 from .gateway_config import load_config
 from .gateway_router import GatewayRouter
-from .proxy_client import ProxyRequestError, ProxyUnavailable
-
-
-class QueryInput(BaseModel):
-    text: str = Field(min_length=1, max_length=65536)
+from .proxy_client import ProxyRequestError, ProxyUnavailable, QueryRejected
 
 
 @asynccontextmanager
@@ -35,13 +30,13 @@ def health():
 
 
 @app.post("/query")
-def query(payload: QueryInput, request: Request):
-
-    if not payload.text.strip():
-        raise HTTPException(status_code=422, detail="Query must not be blank")
+@app.post("/route")
+def query(payload: dict, request: Request):
 
     try:
-        return request.app.state.gateway_router.route_request(payload.text)
+        return request.app.state.gateway_router.route_request(payload)
+    except QueryRejected as exc:
+        raise HTTPException(status_code=422, detail=exc.detail) from exc
     except ProxyUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ProxyRequestError as exc:

@@ -30,8 +30,8 @@ class GatewayRouter:
 
         raise ProxyUnavailable("No ready proxy available")
 
-    def route_request(self, text):
+    def route_request(self, query):
 
         proxy_url = self.select_proxy()
         logger.info(f"Selected proxy: {proxy_url}")
-        return send_request(text, proxy_url)
+        return send_request(query, proxy_url)
