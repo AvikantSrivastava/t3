@@ -2,8 +2,10 @@ import socket
 import time
 from dataclasses import replace
 from threading import Thread
+from types import SimpleNamespace
 
 import pytest
+import requests
 import uvicorn
 from fastapi.testclient import TestClient
 
@@ -249,3 +251,30 @@ def test_gateway_returns_routing_decision(monkeypatch):
 
     assert response.status_code == 200
     assert response.json() == decision
+
+
+@pytest.mark.parametrize("path", ["/query", "/route"])
+def test_gateway_forwards_conversations_to_a_proxy(make_client, monkeypatch, path):
+    from t3.gateway import proxy_client
+    from t3.gateway.main import app
+
+    proxy = make_client()
+    monkeypatch.setenv("GATEWAY_PROXY_URLS", "http://node-1:9000")
+    monkeypatch.setattr("t3.gateway.gateway_router.is_proxy_ready", lambda url: True)
+    monkeypatch.setattr(
+        proxy_client,
+        "requests",
+        SimpleNamespace(
+            post=lambda url, json, **kwargs: proxy.post("/route", json=json),
+            RequestException=requests.RequestException,
+        ),
+    )
+    messages = [{"role": "user", "content": "easy hello"}]
+
+    with TestClient(app) as gateway:
+        answered = gateway.post(path, json={"messages": messages, "max_tokens": 3})
+        rejected = gateway.post(path, json={"max_tokens": 3})
+
+    assert answered.json()["answer"] == "[w-small small] echo:"
+    assert answered.json()["answer_tokens"] == 3
+    assert rejected.status_code == 422

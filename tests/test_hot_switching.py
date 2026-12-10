@@ -158,8 +158,11 @@ def test_segment_continues_only_when_it_used_its_whole_limit(
     assert list(read_segment(lines, 256))[-1]["finished"] is finished
 
 
-def test_answer_hides_reasoning():
-    assert TokenLog(text="hmm\n</think>\n\n42").answer() == "42"
+@pytest.mark.parametrize(
+    "text", ["hmm\n</think>\n\n42", "<|channel>thought\nhmm<channel|>42", "42"]
+)
+def test_answer_hides_reasoning(text):
+    assert TokenLog(text=text).answer() == "42"
 
 
 def test_rejected_request_is_not_an_engine_failure(monkeypatch):

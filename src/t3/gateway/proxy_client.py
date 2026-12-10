@@ -7,6 +7,9 @@ ROUTE_FIELDS = (
     "model_type",
     "proxy",
     "failed_workers",
+    "prompt_tokens",
+    "cached_tokens",
+    "answer_tokens",
 )
 
 
@@ -16,6 +19,13 @@ class ProxyRequestError(RuntimeError):
 
 class ProxyUnavailable(ProxyRequestError):
     pass
+
+
+class QueryRejected(ProxyRequestError):
+    def __init__(self, detail):
+
+        super().__init__("Query rejected")
+        self.detail = detail
 
 
 def is_proxy_ready(proxy_url):
@@ -30,18 +40,21 @@ def is_proxy_ready(proxy_url):
         return False
 
 
-def send_request(text, proxy_url):
+def send_request(query, proxy_url):
 
     try:
         response = requests.post(
             f"{proxy_url}/route",
-            json={"text": text},
+            json=query,
             timeout=(3, 600),
             allow_redirects=False,
         )
 
         if response.status_code == 503:
             raise ProxyUnavailable("Selected proxy has no eligible worker")
+
+        if response.status_code == 422:
+            raise QueryRejected(response.json().get("detail"))
 
         if response.status_code != 200:
             raise ProxyRequestError("Selected proxy returned an error")

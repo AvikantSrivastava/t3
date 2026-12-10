@@ -1,4 +1,8 @@
+import re
 from dataclasses import dataclass, field
+
+# Qwen | Gemma
+END_OF_REASONING = re.compile(r"</think>|<channel\|>")
 
 
 @dataclass
@@ -13,4 +17,4 @@ class TokenLog:
 
     def answer(self):
 
-        return self.text.rpartition("</think>")[2].strip()
+        return END_OF_REASONING.split(self.text)[-1].strip()
