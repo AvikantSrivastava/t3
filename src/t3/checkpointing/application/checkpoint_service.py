@@ -1,8 +1,11 @@
 import hashlib
+import logging
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 
 from t3.checkpointing.domain.checkpoint import CheckpointError, blob_name
+
+logger = logging.getLogger(__name__)
 
 
 def file_digest(path):
@@ -44,6 +47,34 @@ class CheckpointService:
             result = self._upload(name, save_result, saved_file)
             self.uploaded_digests[slot_id] = digest
             return result
+
+    def checkpoint_in_background(self, slot_id):
+
+        if not self.slot_operation_lock.acquire(blocking=False):
+            return
+
+        try:
+            saved = self._save(slot_id)
+            Thread(
+                target=self._upload_and_release, args=(slot_id, *saved), daemon=True
+            ).start()
+        except Exception as exc:
+            self.slot_operation_lock.release()
+            logger.warning(f"Checkpoint of slot {slot_id} failed: {exc}")
+
+    def _upload_and_release(self, slot_id, name, save_result, saved_file):
+
+        try:
+            self.uploaded_digests.pop(slot_id, None)
+            result = self._upload(name, save_result, saved_file)
+            logger.info(
+                f"Checkpointed slot {slot_id} mid-answer as {name}:"
+                f" {result['n_tokens']} tokens, {result['n_bytes'] / 1e6:.0f} MB"
+            )
+        except CheckpointError as exc:
+            logger.warning(f"Checkpoint of slot {slot_id} failed: {exc}")
+        finally:
+            self.slot_operation_lock.release()
 
     def restore(self, slot_id, from_node=None, from_slot=None):
 

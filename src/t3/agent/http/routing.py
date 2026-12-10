@@ -2,13 +2,15 @@ import logging
 from dataclasses import asdict
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from t3.agent.http.deps import State
+from t3.agent.http.generation import MAX_TOKENS, Message
 from t3.routing.application.route_request import route_request
 from t3.routing.domain.heuristic import NoEligibleWorker
+from t3.routing.domain.query import Query
 from t3.routing.domain.worker import is_routable
-from t3.routing.infrastructure.inference_client import WorkerRequestError
+from t3.routing.infrastructure.worker_client import WorkerRequestError
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +18,27 @@ router = APIRouter()
 
 
 class RouteInput(BaseModel):
-    text: str = Field(min_length=1, max_length=65536)
+    text: str | None = Field(default=None, min_length=1, max_length=65536)
+    messages: list[Message] | None = Field(default=None, min_length=1, max_length=1024)
+    max_tokens: int = Field(default=8192, ge=1, le=MAX_TOKENS)
+    thinking: bool = True
+
+    @model_validator(mode="after")
+    def require_one_input(self):
+
+        if (self.text is None) == (self.messages is None):
+            raise ValueError("Send either text or messages")
+
+        return self
+
+    def query(self):
+
+        if self.messages is None:
+            messages = [{"role": "user", "content": self.text}]
+        else:
+            messages = [message.model_dump() for message in self.messages]
+
+        return Query(messages, self.max_tokens, self.thinking)
 
 
 @router.get("/ready")
@@ -37,7 +59,9 @@ def ready(state: State):
 @router.post("/route")
 def route(payload: RouteInput, request: Request, state: State):
 
-    if not payload.text.strip():
+    query = payload.query()
+
+    if not query.last_message().strip():
         raise HTTPException(status_code=422, detail="Query must not be blank")
 
     if not state.fresh_workers():
@@ -45,11 +69,11 @@ def route(payload: RouteInput, request: Request, state: State):
 
     try:
         result = route_request(
-            payload.text,
+            query,
             state.node_id,
             state.fresh_workers,
             classify=request.app.state.classify,
-            engine=request.app.state.engine,
+            workers=request.app.state.workers,
         )
 
     except NoEligibleWorker as exc:

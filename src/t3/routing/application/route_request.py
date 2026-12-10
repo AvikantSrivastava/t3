@@ -3,11 +3,9 @@ from dataclasses import dataclass
 
 from t3.routing.domain.heuristic import NoEligibleWorker, select_worker
 from t3.routing.domain.token_log import TokenLog
-from t3.routing.infrastructure.inference_client import WorkerLost
+from t3.routing.infrastructure.worker_client import WorkerLost
 
 logger = logging.getLogger(__name__)
-
-MAX_ANSWER_TOKENS = 8192
 
 
 @dataclass(frozen=True)
@@ -17,46 +15,43 @@ class RouteResult:
     worker: str
     model_type: str
     failed_workers: list
+    prompt_tokens: int
+    cached_tokens: int
+    answer_tokens: int
 
 
-def route_request(text, own_id, fresh_workers, classify, engine):
+def route_request(query, own_id, fresh_workers, classify, workers):
 
-    label = classify(text)
+    label = classify(query.last_message())
     log = TokenLog()
-    prompt = None
-    failed_workers = []
+    failed_ids = []
     last_failure = None
 
     while True:
-        candidates = [w for w in fresh_workers() if w["id"] not in failed_workers]
+        candidates = [w for w in fresh_workers() if w["id"] not in failed_ids]
 
         try:
             worker = select_worker(label, own_id, candidates)
-        except NoEligibleWorker:
-            raise last_failure or NoEligibleWorker("No eligible workers available")
+        except NoEligibleWorker as exc:
+            raise last_failure or exc
 
         logger.info(
             f"Query complexity {label} -> worker {worker['id']} ({worker['model_type']})"
         )
 
+        if log.tokens:
+            restored = workers.restore(worker, failed_ids[-1])
+            logger.warning(
+                f"Hot switch {failed_ids[-1]} -> {worker['id']} after"
+                f" {len(log.tokens)} tokens:"
+                f" {'checkpoint restored' if restored else 'recomputing'}"
+            )
+
         try:
-            if log.tokens:
-                restored = engine.restore(worker, failed_workers[-1])
-                logger.warning(
-                    f"Hot switch {failed_workers[-1]} -> {worker['id']} after"
-                    f" {len(log.tokens)} tokens:"
-                    f" {'checkpoint restored' if restored else 'recomputing'}"
-                )
-
-            prompt = prompt or engine.prompt(worker, text)
-            finished = False
-
-            while not finished and len(log.tokens) < MAX_ANSWER_TOKENS:
-                finished = engine.generate(worker, prompt, log)
-
+            usage = workers.generate(worker, query, log)
         except WorkerLost as exc:
-            logger.warning(f"Lost worker {worker['id']}: {exc}")
-            failed_workers.append(worker["id"])
+            logger.warning(str(exc))
+            failed_ids.append(worker["id"])
             last_failure = exc
             continue
 
@@ -65,5 +60,8 @@ def route_request(text, own_id, fresh_workers, classify, engine):
             complexity=label.upper(),
             worker=worker["id"],
             model_type=worker["model_type"],
-            failed_workers=failed_workers,
+            failed_workers=failed_ids,
+            prompt_tokens=usage["prompt_tokens"],
+            cached_tokens=usage["cached_tokens"],
+            answer_tokens=len(log.tokens),
         )
