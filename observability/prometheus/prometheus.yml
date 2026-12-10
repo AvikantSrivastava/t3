@@ -11,6 +11,16 @@ scrape_configs:
     file_sd_configs:
       - files: [/etc/prometheus/targets/engines.yml]
 
+  # Requests and hot switches, counted by each agent as a proxy
+  - job_name: agents
+    static_configs:
+      - targets: [node-1:9000, node-2:9000, node-3:9000, node-4:9000, node-5:9000, node-6:9000]
+
+  # Membership, engine load, GPU and containers (src/t3/devtools/collector.py)
+  - job_name: collector
+    static_configs:
+      - targets: [collector:9465]
+
   # The benchmark harness, while a run is going (`uv run bench ...`)
   - job_name: bench
     scrape_interval: 1s

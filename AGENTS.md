@@ -292,6 +292,13 @@ curl -s localhost:19001/route -H 'content-type: application/json' \
      -d '{"text": "Prove there are infinitely many primes", "max_tokens": 2000}' | jq
 ```
 
+Monitoring: `docker compose -f compose/observability.compose.yml up -d prometheus
+collector grafana`, after the inference stack; dashboard "T3 Cluster" on `:3000`.
+`devtools/collector.py` (stdlib only, run from the source file) exports
+membership, engine load, GPU and containers; each agent's `GET /metrics`
+(`agent/telemetry.py`) counts requests and hot switches. Their metric names are
+used by `observability/grafana/dashboards/t3-cluster.json`.
+
 Each agent logs one `round N | probed ... | view alive= suspect= dead=` line
 per round, plus membership events: `X joined`, `Learned of X via Y`
 (second-hand gossip), `X is now SUSPECT/DEAD (via Y)`, `X has new incarnation`
