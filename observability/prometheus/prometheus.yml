@@ -16,6 +16,11 @@ scrape_configs:
     static_configs:
       - targets: [node-1:9000, node-2:9000, node-3:9000, node-4:9000, node-5:9000, node-6:9000]
 
+  # What clients saw, and proxy hot switches
+  - job_name: gateway
+    static_configs:
+      - targets: [gateway:7000]
+
   # Membership, engine load, GPU and containers (src/t3/devtools/collector.py)
   - job_name: collector
     static_configs:

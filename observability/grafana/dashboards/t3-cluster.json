@@ -222,7 +222,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "Requests by outcome",
-      "description": "Per minute, counted by the proxies.",
+      "description": "Per minute, as clients of the gateway saw them.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -239,7 +239,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (outcome) (increase(t3_requests_total[1m]))",
+          "expr": "sum by (outcome) (increase(t3_gateway_requests_total[1m]))",
           "legendFormat": "{{outcome}}",
           "refId": "A",
           "editorMode": "code",
@@ -733,7 +733,7 @@
     {
       "id": 10,
       "type": "stat",
-      "title": "Hot switches",
+      "title": "Worker hot switches",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -742,7 +742,7 @@
       "gridPos": {
         "x": 12,
         "y": 13,
-        "w": 6,
+        "w": 4,
         "h": 5
       },
       "targets": [
@@ -784,16 +784,67 @@
     {
       "id": 11,
       "type": "stat",
-      "title": "Answers survived",
-      "description": "Worker crashed mid-answer; the answer was still returned.",
+      "title": "Proxy hot switches",
+      "description": "Proxy crashed; another one returned the answer.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 18,
+        "x": 16,
         "y": 13,
-        "w": 6,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max_over_time(t3_gateway_proxy_switches_total[$__range])) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Answers survived",
+      "description": "Worker or proxy crashed; the answer was still returned.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 13,
+        "w": 4,
         "h": 5
       },
       "targets": [
@@ -833,7 +884,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 13,
       "type": "table",
       "title": "Hot switches: from → to",
       "description": "",
@@ -845,7 +896,7 @@
         "x": 12,
         "y": 18,
         "w": 12,
-        "h": 12
+        "h": 6
       },
       "targets": [
         {
@@ -853,7 +904,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (from_node, to_node, kv_cache) (max_over_time(t3_hot_switches_total[$__range]))",
+          "expr": "label_replace(sum by (from_node, to_node, kv_cache) (max_over_time(t3_hot_switches_total[$__range])), \"kind\", \"worker\", \"\", \"\") or label_replace(sum by (from_node, to_node) (max_over_time(t3_gateway_proxy_switches_total[$__range])), \"kind\", \"proxy\", \"\", \"\")",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -877,12 +928,14 @@
               "Time": true
             },
             "indexByName": {
-              "from_node": 0,
-              "to_node": 1,
-              "kv_cache": 2,
-              "Value": 3
+              "kind": 0,
+              "from_node": 1,
+              "to_node": 2,
+              "kv_cache": 3,
+              "Value": 4
             },
             "renameByName": {
+              "kind": "Role",
               "from_node": "From",
               "to_node": "To",
               "kv_cache": "KV cache",
@@ -893,7 +946,68 @@
       ]
     },
     {
-      "id": 13,
+      "id": 14,
+      "type": "timeseries",
+      "title": "Questions in flight, by proxy",
+      "description": "Which node is relaying each running question.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (instance) (label_replace(t3_requests_in_flight, \"instance\", \"$1\", \"instance\", \"(.*):.*\"))",
+          "legendFormat": "{{instance}}",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 50,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
       "type": "row",
       "title": "4 · One shared GPU",
       "collapsed": false,
@@ -906,7 +1020,7 @@
       "panels": []
     },
     {
-      "id": 14,
+      "id": 16,
       "type": "timeseries",
       "title": "GPU busy",
       "description": "",
@@ -967,7 +1081,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 17,
       "type": "timeseries",
       "title": "Memory: VRAM + GTT",
       "description": "What the GPU may allocate of the machine's 128 GB.",
@@ -1086,7 +1200,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 18,
       "type": "timeseries",
       "title": "Power",
       "description": "",
@@ -1146,7 +1260,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 19,
       "type": "timeseries",
       "title": "Clock",
       "description": "A falling clock at steady power while busy means throttling.",
@@ -1218,7 +1332,7 @@
       },
       "panels": [
         {
-          "id": 18,
+          "id": 20,
           "type": "timeseries",
           "title": "Container CPU",
           "description": "Cores",
@@ -1278,7 +1392,7 @@
           }
         },
         {
-          "id": 19,
+          "id": 21,
           "type": "timeseries",
           "title": "Container memory",
           "description": "",
