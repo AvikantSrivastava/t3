@@ -112,7 +112,7 @@ recompute the whole answer so far.
 | Proxies | small-model nodes only | any node |
 | Checkpoints | LMCache, every N tokens | slot API + S3 blob store, every 256-token segment |
 | Nodes | 4 small, 2 large | 3 small, 3 large |
-| Small model | Qwen2.5-1.5B | Qwen3.5-9B |
+| Small model | Qwen2.5-1.5B | Gemma 4 E4B |
 | Large model | Qwen2.5-7B | Qwen3.6-35B-A3B |
 | Learned classifier | zero-shot small LLM | fine-tuned BERT (`cnuland/llm-d-sc-complexity-v2`) |
 
