@@ -1,0 +1,11 @@
+{
+  "params": {
+    "n": 100,
+    "hard_share": 0.5,
+    "easy_max_steps": 2,
+    "hard_min_steps": 5,
+    "seed": 0,
+    "source": "openai/gsm8k main test"
+  },
+  "from_rows": 1319
+}
