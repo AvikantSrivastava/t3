@@ -40,11 +40,11 @@ PROMPTS = {
 }
 
 
-def one(url, path, text, timeout):
+def one(url, path, query, timeout):
 
     started = time.perf_counter()
     try:
-        r = requests.post(f"{url}{path}", json={"text": text}, timeout=timeout)
+        r = requests.post(f"{url}{path}", json=query, timeout=timeout)
         status = r.status_code
     except requests.RequestException:
         status = "error"
@@ -57,7 +57,8 @@ def run(args):
     results, lock = [], threading.Lock()
 
     def task(text, sent):
-        r = one(args.url, args.path, text, args.timeout)
+        query = {"text": text, "max_tokens": args.max_tokens}
+        r = one(args.url, args.path, query, args.timeout)
         r["sent"] = sent
         with lock:
             results.append(r)
@@ -118,6 +119,7 @@ def main():
     parser.add_argument("--rate", type=float, default=0.05, help="requests/s, Poisson")
     parser.add_argument("--duration", type=float, default=60)
     parser.add_argument("--hard-share", type=float, default=0.25)
+    parser.add_argument("--max-tokens", type=int, default=1024, help="answer length limit")
     parser.add_argument("--max-in-flight", type=int, default=256)
     parser.add_argument("--timeout", type=float, default=900)
     parser.add_argument("--seed", type=int, default=1)
