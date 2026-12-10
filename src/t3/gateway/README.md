@@ -16,13 +16,13 @@ curl -X POST http://localhost:7000/query \
 
 ## Request flow
 
-Gateway `main.py` receives text -> `GatewayRouter.route_request(text)` -> `select_proxy()` reserves a round-robin starting index -> `is_proxy_ready()` calls peer `GET /ready` -> returns the proxy URL -> `send_request()` calls peer `POST /route` with the client's JSON unchanged (also accepted at the gateway's own `POST /route`) -> peer returns `{"answer": "..."}` -> gateway returns answer.
+Gateway `main.py` receives text -> `GatewayRouter.route_request(text)` -> `select_proxy()` reserves a round-robin starting index -> `is_proxy_ready()` calls peer `GET /ready` -> returns the proxy URL -> `send_request()` calls peer `POST /route` with the client's JSON plus the gateway's `request_id` and `resume` (also accepted at the gateway's own `POST /route`) -> peer returns `{"answer": "..."}` -> gateway returns answer.
 
 The existing peer service decides complexity and selects the actual inference worker. The gateway never chooses model type, scrapes llama.cpp metrics or receives gossip snapshots. Each node's `/ready` is a readiness check for fresh remote workers, not a guarantee that every model class is available.
 
-The cursor advances once per request, and probes skip unavailable peers. Distribution can be uneven when some peers are unavailable. The lock protects the index, not HTTP; independent requests can proceed concurrently. If no ready proxy exists, return 503. If the selected proxy responds 503, propagate 503; other upstream failures return 502. Do not automatically retry a POST that may already have started inference. HTTP timeouts are per connection/read operation, not a global request deadline. Health checks are sequential, on demand, not cached. `/health` reports gateway process liveness only.
+The cursor advances once per request, and probes skip unavailable peers. Distribution can be uneven when some peers are unavailable. The lock protects the index, not HTTP; independent requests can proceed concurrently. If no ready proxy exists, return 503. If the selected proxy responds 503, or its connection is lost, the same request goes to another proxy with the same `request_id` (and `resume: true` after a lost connection, so the new proxy attaches to the running answer instead of starting a second one). Each proxy is tried once; other upstream failures return 502. HTTP timeouts are per connection/read operation, not a global request deadline. Health checks are sequential, on demand, not cached. `/health` reports gateway process liveness only.
 
 ## Tests and limits
 
 `uv sync` installs pytest and httpx (dev group); run `uv run pytest -q`.
-Tests mock upstream HTTP calls; actual deployment is unverified. Dependencies are locked in `uv.lock`. This non-streaming baseline does not include request IDs, persistent assignment tracking, streaming/token offsets, hot-switch failover, rate limiting or multi-replica coordination. Add those with the team before exposing the service publicly or claiming production readiness.
+Tests mock upstream HTTP calls; actual deployment is unverified. Dependencies are locked in `uv.lock`. This non-streaming baseline does not include persistent assignment tracking, streaming/token offsets, rate limiting or multi-replica coordination. Add those with the team before exposing the service publicly or claiming production readiness.

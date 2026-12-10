@@ -10,6 +10,7 @@ ROUTE_FIELDS = (
     "prompt_tokens",
     "cached_tokens",
     "answer_tokens",
+    "resumed",
 )
 
 
@@ -18,6 +19,10 @@ class ProxyRequestError(RuntimeError):
 
 
 class ProxyUnavailable(ProxyRequestError):
+    pass
+
+
+class ProxyLost(ProxyRequestError):
     pass
 
 
@@ -50,6 +55,10 @@ def send_request(query, proxy_url):
             allow_redirects=False,
         )
 
+    except requests.RequestException as exc:
+        raise ProxyLost("Lost the connection to the proxy") from exc
+
+    try:
         if response.status_code == 503:
             raise ProxyUnavailable("Selected proxy has no eligible worker")
 
@@ -66,5 +75,5 @@ def send_request(query, proxy_url):
 
         return {key: body[key] for key in ROUTE_FIELDS if key in body}
 
-    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+    except (ValueError, KeyError, TypeError) as exc:
         raise ProxyRequestError("Proxy request failed") from exc

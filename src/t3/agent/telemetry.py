@@ -1,4 +1,4 @@
-from prometheus_client import CollectorRegistry, Counter, Histogram
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
 
 LATENCY_BUCKETS = (0.5, 1, 2, 4, 8, 15, 30, 60, 120, 240, 480, 900)
 
@@ -32,7 +32,19 @@ class Telemetry:
         )
         self.survived = Counter(
             "t3_answers_survived",
-            "Answers returned although a worker crashed partway through",
+            "Answers returned although their worker or proxy crashed",
+            registry=self.registry,
+        )
+        self.proxy_switches = Counter(
+            "t3_proxy_switches",
+            "Answers taken over from a lost proxy: resumed, or restarted if no"
+            " worker had them",
+            ["answer"],
+            registry=self.registry,
+        )
+        self.in_flight = Gauge(
+            "t3_requests_in_flight",
+            "Requests this agent is the proxy of",
             registry=self.registry,
         )
 
@@ -42,10 +54,10 @@ class Telemetry:
             from_node, to_node, "restored" if restored else "recomputed"
         ).inc()
 
-    def answered(self, result, seconds, hot_switched):
+    def answered(self, result, seconds, survived):
 
         self.requests.labels("ok", result.model_type, result.complexity).inc()
         self.latency.labels(result.model_type).observe(seconds)
 
-        if hot_switched:
+        if survived:
             self.survived.inc()

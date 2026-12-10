@@ -11,6 +11,8 @@ from t3.agent.http import telemetry as telemetry_http
 from t3.agent.state import AgentState
 from t3.agent.telemetry import Telemetry
 from t3.gossip.application.gossip_service import Gossip
+from t3.routing.application.generate_answer import generate_answer
+from t3.routing.application.running_answers import RunningAnswers
 from t3.routing.infrastructure.engine_client import EngineClient
 
 CHECKPOINT_SLOT_ID = 0
@@ -38,6 +40,11 @@ def create_app(config=None, classify=None):
         app.state.gossip = gossip
         app.state.engine = EngineClient(config.engine_url)
         app.state.save_checkpoint = lambda: None
+        app.state.answers = RunningAnswers(
+            lambda query, tokens: generate_answer(
+                query, tokens, app.state.engine, app.state.save_checkpoint
+            )
+        )
 
         if config.routing_enabled:
             from t3.routing.infrastructure import complexity_classifier

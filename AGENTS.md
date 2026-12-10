@@ -140,9 +140,9 @@ Measured on our image with Qwen3.5-9B, CPU only, greedy decoding:
 | Rule-based complexity router (RQ2 baseline) | not started |
 | Latency and KV usage in the load score; idle large model for simple queries | not started |
 | Streaming to the client | not started |
-| Proxy hot switching | not started |
+| Proxy hot switching | done; crash-tested with fake engines |
 | Private engines, agent-to-agent requests | done |
-| Request ids | not started |
+| Request ids | done: the gateway makes one per query |
 | Crash injection, experiments, baselines | not started |
 
 ### To do later
@@ -350,5 +350,11 @@ Python 3.14+ (`.python-version` pins 3.14).
   the node id, so a request cannot point at another path.
 - Configuration comes only from environment variables (`agent/config.py`,
   `gateway/gateway_config.py`). Never commit secrets or `.env` files.
-- The gateway never retries a dispatched `POST /route`, because inference may
-  already be running.
+- The gateway retries a `POST /route` on another proxy only when it loses the
+  connection or gets a 503. The retry has the same `request_id` and, after a lost
+  connection, `resume: true`: the new proxy asks every worker
+  `GET /generate/<id>` and attaches to the running answer. A node that is itself
+  the worker refuses with 503, so the gateway tries the next.
+- `POST /generate` runs in its own thread (`running_answers.py`) and buffers the
+  whole answer, so it outlives its proxy. An answer nobody reads stops after
+  30 s; a finished one is kept for 60 s.

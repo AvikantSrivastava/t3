@@ -139,6 +139,7 @@ def test_route_sends_query_to_matching_engine(
         "prompt_tokens": 0,
         "cached_tokens": 0,
         "answer_tokens": len(answer.split(" ")),
+        "resumed": False,
         "proxy": "proxy",
     }
 

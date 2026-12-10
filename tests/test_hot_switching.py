@@ -39,7 +39,7 @@ class StubWorkers:
         self.restores = []
         self.resumed_from = []
 
-    def generate(self, worker, query, log):
+    def generate(self, worker, query, log, request_id):
         self.resumed_from.append((worker["id"], list(log.tokens)))
         for i in range(len(log.tokens), len(WORDS)):
             if self.crash_after.get(worker["id"]) == i:
@@ -54,7 +54,8 @@ class StubWorkers:
 
 def run(workers, fleet):
     return route_request(
-        QUERY, "proxy", lambda: fleet, classify=lambda _: "COMPLEX", workers=workers
+        QUERY, "proxy", lambda: fleet, classify=lambda _: "COMPLEX", workers=workers,
+        request_id="r"
     )
 
 
