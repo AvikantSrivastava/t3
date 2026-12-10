@@ -5,7 +5,7 @@ set -e
 mkdir -p "${SLOT_SAVE_PATH:=/var/lib/t3/slots}"
 
 llama-server \
-    --host 0.0.0.0 \
+    --host 127.0.0.1 \
     --port "${ENGINE_PORT:-8000}" \
     --metrics \
     --slot-save-path "$SLOT_SAVE_PATH" \

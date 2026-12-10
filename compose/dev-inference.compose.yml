@@ -2,9 +2,11 @@ name: t3-inference
 
 x-node-env: &node-env
   PEER_ROUTER_URLS: http://node-1:9000,http://node-2:9000,http://node-3:9000,http://node-4:9000,http://node-5:9000,http://node-6:9000
-  ALLOWED_ENGINE_URLS: http://node-1:8000,http://node-2:8000,http://node-3:8000,http://node-4:8000,http://node-5:8000,http://node-6:8000
   MODEL_TYPE: large
-  ROUTING_ENABLED: "false"
+  # Private: only this node's agent can reach its engine
+  ENGINE_URL: http://127.0.0.1:8000
+  ROUTING_ENABLED: "true"
+  HF_HOME: /var/cache/huggingface
   CHECKPOINTING_ENABLED: "true"
   BLOB_STORE_URL: http://blobstore:7070
   BLOB_STORE_BUCKET: kv-cache
@@ -21,13 +23,14 @@ x-node: &node
     context: ..
     dockerfile: inference.Dockerfile
     args:
-      EXTRAS: --extra s3
+      EXTRAS: --extra s3 --extra routing
   image: t3-inference-node:dev
   depends_on: [blobstore]
   # Reaps llama-server if it exits
   init: true
   volumes:
     - /data/models/Qwen3.6-36B:/models:Z
+    - hf-cache:/var/cache/huggingface
   devices:
     - /dev/dri
     - /dev/kfd
@@ -41,11 +44,15 @@ x-node: &node
     # One slot (id 0) with the full context, so every request and checkpoint uses slot 0
     - -np
     - "1"
+    # Each context checkpoint adds 63 MB to every KV-cache save (default 32)
+    - --ctx-checkpoints
+    - "4"
 
 x-small-node: &small-node
   <<: *node
   volumes:
     - /data/models/Qwen3.5-9B:/models:Z
+    - hf-cache:/var/cache/huggingface
   command:
     - -m
     - /models/Qwen3.5-9B-Q4_K_M.gguf
@@ -55,66 +62,71 @@ x-small-node: &small-node
     - "32768"
     - -np
     - "1"
+    # Each context checkpoint adds 63 MB to every KV-cache save (default 32)
+    - --ctx-checkpoints
+    - "4"
 
 services:
 
   node-1:
     <<: *node
-    ports: ["4001:8000", "19001:9000"]
+    ports: ["19001:9000"]
     environment:
       <<: *node-env
       NODE_ID: node-1
-      # Gossiped to peers, so must be reachable from them
-      ENGINE_URL: http://node-1:8000
+      # Gossiped to peers, which send this node its work here
       ADVERTISE_URL: http://node-1:9000
 
   node-2:
     <<: *node
-    ports: ["4002:8000", "19002:9000"]
+    ports: ["19002:9000"]
     environment:
       <<: *node-env
       NODE_ID: node-2
-      ENGINE_URL: http://node-2:8000
       ADVERTISE_URL: http://node-2:9000
 
   node-3:
     <<: *node
-    ports: ["4003:8000", "19003:9000"]
+    ports: ["19003:9000"]
     environment:
       <<: *node-env
       NODE_ID: node-3
-      ENGINE_URL: http://node-3:8000
       ADVERTISE_URL: http://node-3:9000
 
   node-4:
     <<: *small-node
-    ports: ["4004:8000", "19004:9000"]
+    ports: ["19004:9000"]
     environment:
       <<: *node-env
       NODE_ID: node-4
       MODEL_TYPE: small
-      ENGINE_URL: http://node-4:8000
       ADVERTISE_URL: http://node-4:9000
 
   node-5:
     <<: *small-node
-    ports: ["4005:8000", "19005:9000"]
+    ports: ["19005:9000"]
     environment:
       <<: *node-env
       NODE_ID: node-5
       MODEL_TYPE: small
-      ENGINE_URL: http://node-5:8000
       ADVERTISE_URL: http://node-5:9000
 
   node-6:
     <<: *small-node
-    ports: ["4006:8000", "19006:9000"]
+    ports: ["19006:9000"]
     environment:
       <<: *node-env
       NODE_ID: node-6
       MODEL_TYPE: small
-      ENGINE_URL: http://node-6:8000
       ADVERTISE_URL: http://node-6:9000
+
+  gateway:
+    image: t3-inference-node:dev
+    entrypoint: ["gateway"]
+    init: true
+    ports: ["7000:7000"]
+    environment:
+      GATEWAY_PROXY_URLS: http://node-1:9000,http://node-2:9000,http://node-3:9000,http://node-4:9000,http://node-5:9000,http://node-6:9000
 
   blobstore:
     image: versity/versitygw:latest
@@ -135,3 +147,6 @@ services:
       NODES: node-1 node-2 node-3 node-4 node-5 node-6
     volumes:
       - /data/t3-blobs:/var/lib/t3/blobs:ro
+
+volumes:
+  hf-cache:
