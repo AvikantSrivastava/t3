@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Benchmarking: local cluster config and run output
+/bench.toml
+/results/

@@ -1,0 +1,2 @@
+# Where `uv run bench` serves /metrics ([cluster] live_port in bench.toml)
+- targets: [host.docker.internal:9464]

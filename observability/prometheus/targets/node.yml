@@ -1,0 +1,3 @@
+# node-exporter runs on the host network
+- targets: [host.docker.internal:9100]
+  labels: {host: homelab}

@@ -1,0 +1,6 @@
+- targets: [node-1:8000]
+  labels: {node: node-1, model_type: large}
+- targets: [node-2:8000]
+  labels: {node: node-2, model_type: large}
+- targets: [node-3:8000]
+  labels: {node: node-3, model_type: large}

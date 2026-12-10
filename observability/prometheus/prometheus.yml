@@ -1,0 +1,32 @@
+# Short intervals: this feeds a live demo dashboard. Targets live in targets/,
+# which Prometheus re-reads on change; edit them when the cluster changes.
+global:
+  scrape_interval: 2s
+  evaluation_interval: 2s
+
+scrape_configs:
+
+  # llama-server --metrics on every node, by compose service name
+  - job_name: engines
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/engines.yml]
+
+  # The benchmark harness, while a run is going (`uv run bench ...`)
+  - job_name: bench
+    scrape_interval: 1s
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/bench.yml]
+
+  - job_name: node
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/node.yml]
+
+  - job_name: cadvisor
+    scrape_interval: 5s
+    static_configs:
+      - targets: [cadvisor:8080]
+
+  - job_name: prometheus
+    scrape_interval: 15s
+    static_configs:
+      - targets: [localhost:9090]
