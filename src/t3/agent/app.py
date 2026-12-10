@@ -7,7 +7,9 @@ from t3.agent.config import load_config
 from t3.agent.http import cluster as cluster_http
 from t3.agent.http import generation as generation_http
 from t3.agent.http import gossip as gossip_http
+from t3.agent.http import telemetry as telemetry_http
 from t3.agent.state import AgentState
+from t3.agent.telemetry import Telemetry
 from t3.gossip.application.gossip_service import Gossip
 from t3.routing.infrastructure.engine_client import EngineClient
 
@@ -30,6 +32,7 @@ def create_app(config=None, classify=None):
 
         state = AgentState(config)
         app.state.agent = state
+        app.state.telemetry = Telemetry()
 
         gossip = Gossip(state)
         app.state.gossip = gossip
@@ -96,6 +99,7 @@ def create_app(config=None, classify=None):
     app.include_router(gossip_http.router)
     app.include_router(cluster_http.router)
     app.include_router(generation_http.router)
+    app.include_router(telemetry_http.router)
 
     if config.routing_enabled:
         from t3.agent.http import routing as routing_http

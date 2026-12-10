@@ -1401,6 +1401,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "prometheus-client" },
     { name = "pydantic" },
     { name = "requests" },
     { name = "uvicorn" },
@@ -1410,7 +1411,6 @@ dependencies = [
 bench = [
     { name = "datasets" },
     { name = "matplotlib" },
-    { name = "prometheus-client" },
 ]
 routing = [
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
@@ -1435,7 +1435,7 @@ requires-dist = [
     { name = "datasets", marker = "extra == 'bench'", specifier = ">=5.2.0" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "matplotlib", marker = "extra == 'bench'", specifier = ">=3.10" },
-    { name = "prometheus-client", marker = "extra == 'bench'", specifier = ">=0.21" },
+    { name = "prometheus-client", specifier = ">=0.21" },
     { name = "pydantic", specifier = ">=2.10,<3" },
     { name = "requests", specifier = ">=2.32.4,<3" },
     { name = "torch", marker = "sys_platform == 'linux' and extra == 'routing'", index = "https://download.pytorch.org/whl/cpu" },

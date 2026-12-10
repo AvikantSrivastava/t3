@@ -1,4 +1,5 @@
 import logging
+import time
 from dataclasses import asdict
 
 from fastapi import APIRouter, HTTPException, Request
@@ -67,14 +68,26 @@ def route(payload: RouteInput, request: Request, state: State):
     if not state.fresh_workers():
         raise HTTPException(status_code=503, detail="No fresh gossip snapshot")
 
+    telemetry = request.app.state.telemetry
+    hot_switches = []
+
+    def on_hot_switch(*switch):
+
+        hot_switches.append(switch)
+        telemetry.hot_switch(*switch)
+
+    started = time.perf_counter()
+
     try:
-        result = route_request(
-            query,
-            state.node_id,
-            state.fresh_workers,
-            classify=request.app.state.classify,
-            workers=request.app.state.workers,
-        )
+        with telemetry.requests.labels("error", "", "").count_exceptions():
+            result = route_request(
+                query,
+                state.node_id,
+                state.fresh_workers,
+                classify=request.app.state.classify,
+                workers=request.app.state.workers,
+                on_hot_switch=on_hot_switch,
+            )
 
     except NoEligibleWorker as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -82,5 +95,7 @@ def route(payload: RouteInput, request: Request, state: State):
     except WorkerRequestError as exc:
         logger.warning(f"Worker inference failed on proxy {state.node_id}")
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    telemetry.answered(result, time.perf_counter() - started, bool(hot_switches))
 
     return {**asdict(result), "proxy": state.node_id}

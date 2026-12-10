@@ -20,7 +20,9 @@ class RouteResult:
     answer_tokens: int
 
 
-def route_request(query, own_id, fresh_workers, classify, workers):
+def route_request(
+    query, own_id, fresh_workers, classify, workers, on_hot_switch=lambda *switch: None
+):
 
     label = classify(query.last_message())
     log = TokenLog()
@@ -46,6 +48,7 @@ def route_request(query, own_id, fresh_workers, classify, workers):
                 f" {len(log.tokens)} tokens:"
                 f" {'checkpoint restored' if restored else 'recomputing'}"
             )
+            on_hot_switch(failed_ids[-1], worker["id"], restored)
 
         try:
             usage = workers.generate(worker, query, log)
