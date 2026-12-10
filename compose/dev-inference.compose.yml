@@ -150,5 +150,33 @@ services:
     volumes:
       - /data/t3-blobs:/var/lib/t3/blobs:ro
 
+  # Starts a node again 30 s after it dies. `restart:` cannot: it has no delay,
+  # and podman ignores it after `docker kill`. It also revives nodes stopped by
+  # hand, so stop this service first to keep one down.
+  # The podman socket gives this container control of all your other containers.
+  restarter:
+    image: t3-bastion:dev
+    depends_on: [bastion]
+    init: true
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME}
+    volumes:
+      - ${XDG_RUNTIME_DIR}/podman/podman.sock:/podman.sock
+    command:
+      - bash
+      - -c
+      - |
+        api() { curl -sS --unix-socket /podman.sock "$$@"; }
+        filters='{"status":["exited"],"name":["node-"],"label":["com.docker.compose.project='$$PROJECT'"]}'
+        while sleep 2; do
+          for id in $$(api -G http://podman/containers/json --data-urlencode "filters=$$filters" | jq -r '.[].Id'); do
+            died=$$(api "http://podman/containers/$$id/json" | jq -r .State.FinishedAt)
+            if (( $$(date +%s) - $$(date -d "$$died" +%s) >= 30 )); then
+              echo "Starting $$id, dead since $$died"
+              api -X POST "http://podman/containers/$$id/start"
+            fi
+          done
+        done
+
 volumes:
   hf-cache:
