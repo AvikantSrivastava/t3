@@ -148,7 +148,7 @@ def report(records, nodes, elapsed):
     def pct(values, q):
         return f"{sorted(values)[int(q * len(values))]:.2f}s" if values else "-"
 
-    for node in nodes:
+    for node in dict.fromkeys(nodes):
         mine = [r for r in records if r["node"] == node]
         ok = [r for r in mine if r["ok"]]
         workers = Counter(r["worker"] for r in ok)
@@ -202,7 +202,8 @@ def main():
         prompts = itertools.cycle(load_prompts(args))
     sent = itertools.count()
     records, lock, stop = [], threading.Lock(), threading.Event()
-    out = open(args.out, "a") if args.out else None
+    # Line by line, so that a killed run keeps its records
+    out = open(args.out, "a", buffering=1) if args.out else None
 
     def ask(session, node, messages):
         record, answer = send(session, node, messages, args)

@@ -1,19 +1,23 @@
 import json
-import logging
+from typing import Annotated
+from uuid import uuid4
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from t3.routing.application.generate_answer import generate_answer
 from t3.routing.domain.query import Query
-from t3.routing.infrastructure.engine_client import EngineUnavailable, RequestRejected
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 MAX_TOKENS = 32768
+
+RequestId = Annotated[str, Field(pattern="^[A-Za-z0-9_-]{1,64}$")]
+
+
+def new_request_id():
+
+    return uuid4().hex
 
 
 class Message(BaseModel):
@@ -26,6 +30,9 @@ class GenerateInput(BaseModel):
     max_tokens: int = Field(default=8192, ge=1, le=MAX_TOKENS)
     thinking: bool = True
     tokens: list[int] = Field(default=[], max_length=MAX_TOKENS)
+    # What the tokens say
+    text: str = ""
+    request_id: RequestId = Field(default_factory=new_request_id)
 
     def query(self):
 
@@ -36,26 +43,42 @@ class GenerateInput(BaseModel):
         )
 
 
+class AnswerStream(StreamingResponse):
+    """Stops reading the answer when the proxy disconnects. Starlette leaves the
+    generator open, so the answer would look read forever."""
+
+    def __init__(self, chunks):
+
+        self.chunks = chunks
+        super().__init__(
+            (json.dumps(chunk) + "\n" for chunk in chunks),
+            media_type="application/x-ndjson",
+        )
+
+    async def stream_response(self, send):
+
+        try:
+            await super().stream_response(send)
+        finally:
+            self.chunks.close()
+
+
 @router.post("/generate")
 def generate(payload: GenerateInput, request: Request):
 
-    app_state = request.app.state
+    chunks = request.app.state.answers.stream(
+        payload.request_id, payload.query(), payload.tokens, payload.text
+    )
 
-    def lines():
+    return AnswerStream(chunks)
 
-        try:
-            for chunk in generate_answer(
-                payload.query(),
-                payload.tokens,
-                app_state.engine,
-                app_state.save_checkpoint,
-            ):
-                yield json.dumps(chunk) + "\n"
 
-        except RequestRejected as exc:
-            yield json.dumps({"error": str(exc)}) + "\n"
+@router.get("/generate/{request_id}")
+def running_answer(request_id: str, request: Request):
 
-        except EngineUnavailable as exc:
-            logger.warning(str(exc))
+    tokens = request.app.state.answers.token_count(request_id)
 
-    return StreamingResponse(lines(), media_type="application/x-ndjson")
+    if tokens is None:
+        raise HTTPException(status_code=404, detail="No such answer here")
+
+    return {"tokens": tokens}

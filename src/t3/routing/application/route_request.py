@@ -18,22 +18,42 @@ class RouteResult:
     prompt_tokens: int
     cached_tokens: int
     answer_tokens: int
+    resumed: bool
 
 
-def route_request(query, own_id, fresh_workers, classify, workers):
+def route_request(
+    query,
+    own_id,
+    fresh_workers,
+    classify,
+    workers,
+    request_id,
+    resume=False,
+    on_hot_switch=lambda *switch: None,
+):
 
     label = classify(query.last_message())
     log = TokenLog()
     failed_ids = []
     last_failure = None
+    running_on = workers.find(fresh_workers(), request_id) if resume else None
+    resumed = running_on is not None
+
+    if resume:
+        logger.warning(
+            f"Took over {request_id} from a lost proxy:"
+            f" {f'running on {running_on['id']}' if resumed else 'starting again'}"
+        )
 
     while True:
         candidates = [w for w in fresh_workers() if w["id"] not in failed_ids]
 
         try:
-            worker = select_worker(label, own_id, candidates)
+            worker = running_on or select_worker(label, own_id, candidates)
         except NoEligibleWorker as exc:
             raise last_failure or exc
+
+        running_on = None
 
         logger.info(
             f"Query complexity {label} -> worker {worker['id']} ({worker['model_type']})"
@@ -46,9 +66,10 @@ def route_request(query, own_id, fresh_workers, classify, workers):
                 f" {len(log.tokens)} tokens:"
                 f" {'checkpoint restored' if restored else 'recomputing'}"
             )
+            on_hot_switch(failed_ids[-1], worker["id"], restored)
 
         try:
-            usage = workers.generate(worker, query, log)
+            usage = workers.generate(worker, query, log, request_id)
         except WorkerLost as exc:
             logger.warning(str(exc))
             failed_ids.append(worker["id"])
@@ -64,4 +85,5 @@ def route_request(query, own_id, fresh_workers, classify, workers):
             prompt_tokens=usage["prompt_tokens"],
             cached_tokens=usage["cached_tokens"],
             answer_tokens=len(log.tokens),
+            resumed=resumed,
         )

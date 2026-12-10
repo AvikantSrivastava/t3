@@ -1,8 +1,8 @@
 # Live metrics for the cluster and the benchmark harness.
 #
 #   docker compose -f compose/observability.compose.yml up -d
-#   Grafana    http://<host>:3000   (dashboard "T3 Mission Control"; anonymous view, admin/admin to edit)
-#   Prometheus http://<host>:9090
+#   Grafana    http://<host>:3000   (dashboards "T3 Cluster" and "T3 Mission Control"; anonymous view, admin/admin to edit)
+#   Prometheus http://<host>:9090   (PROMETHEUS_PORT to change)
 #
 # Joins the inference cluster's network to scrape the engines by name, so start
 # that first. Another cluster project: T3_NETWORK=<project>_default.
@@ -19,11 +19,26 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=30d
       - --web.enable-lifecycle
-    ports: ["9090:9090"]
+    ports: ["${PROMETHEUS_PORT:-9090}:9090"]
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - ../observability/prometheus:/etc/prometheus:ro,Z
       - prometheus:/prometheus
+    networks: [default, cluster]
+    restart: unless-stopped
+
+  # Membership, engine load, GPU and containers, for the "T3 Cluster" dashboard
+  collector:
+    image: python:3.14-slim
+    command: ["python", "-I", "/collector.py"]
+    init: true
+    environment:
+      NODES: http://node-1:9000,http://node-2:9000,http://node-3:9000,http://node-4:9000,http://node-5:9000,http://node-6:9000
+    volumes:
+      - ../src/t3/devtools/collector.py:/collector.py:ro
+      # Container CPU and memory, and rootless podman's container names
+      - /sys/fs/cgroup:/host/cgroup:ro
+      - ${HOME}/.local/share/containers/storage/overlay-containers:/host/containers:ro
     networks: [default, cluster]
     restart: unless-stopped
 

@@ -13,12 +13,17 @@ class WorkerLost(WorkerRequestError):
 
 
 class WorkerClient:
-    def generate(self, worker, query, log):
+    def generate(self, worker, query, log, request_id):
 
         try:
             with requests.post(
                 f"{worker['url']}/generate",
-                json={**asdict(query), "tokens": log.tokens},
+                json={
+                    **asdict(query),
+                    "tokens": log.tokens,
+                    "text": log.text,
+                    "request_id": request_id,
+                },
                 stream=True,
                 timeout=(3, 120),
             ) as response:
@@ -39,6 +44,25 @@ class WorkerClient:
             raise WorkerLost(f"Inference failed on worker {worker['id']}") from exc
 
         raise WorkerLost(f"Worker {worker['id']} stopped mid-answer")
+
+    def find(self, workers, request_id):
+
+        token_counts = {}
+
+        for worker in workers:
+            try:
+                response = requests.get(
+                    f"{worker['url']}/generate/{request_id}", timeout=(1, 2)
+                )
+                if response.ok:
+                    token_counts[worker["id"]] = response.json()["tokens"]
+
+            except (requests.RequestException, ValueError, KeyError):
+                continue
+
+        # After a worker hot switch, the lost worker may still hold a shorter answer
+        furthest = max(token_counts, key=token_counts.get, default=None)
+        return next((w for w in workers if w["id"] == furthest), None)
 
     def restore(self, worker, from_node):
 
