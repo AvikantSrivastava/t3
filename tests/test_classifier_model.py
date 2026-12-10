@@ -13,7 +13,7 @@ def env(monkeypatch):
         "NODE_ID": "n1",
         "MODEL_TYPE": "small",
         "ENGINE_URL": "http://127.0.0.1:8000",
-        "ALLOWED_ENGINE_URLS": "http://127.0.0.1:8000",
+        "ADVERTISE_URL": "http://127.0.0.1:9000",
         "PEER_ROUTER_URLS": "http://127.0.0.1:9000",
     }.items():
         monkeypatch.setenv(name, value)

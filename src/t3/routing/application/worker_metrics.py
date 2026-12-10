@@ -7,10 +7,10 @@ from t3.routing.infrastructure.engine_metrics import MetricsUnavailable, collect
 logger = logging.getLogger(__name__)
 
 
-def update_worker_metrics(worker):
+def update_worker_metrics(worker, engine_url):
 
     try:
-        metrics = collect_metrics(worker["url"])
+        metrics = collect_metrics(engine_url)
 
     except MetricsUnavailable:
         logger.warning(f"Metrics unavailable for {worker['id']}")

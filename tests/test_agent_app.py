@@ -11,7 +11,6 @@ BASE = AgentConfig(
     node_id="n1",
     model_type="small",
     engine_url="http://127.0.0.1:1",
-    allowed_engine_urls=frozenset({"http://127.0.0.1:1"}),
     metrics_interval=1,
     metrics_max_age=5,
     peer_router_urls=("http://127.0.0.1:2",),

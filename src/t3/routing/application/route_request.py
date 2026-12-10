@@ -1,7 +1,9 @@
 import logging
 from dataclasses import dataclass
 
-from t3.routing.domain.heuristic import select_worker
+from t3.routing.domain.heuristic import NoEligibleWorker, select_worker
+from t3.routing.domain.token_log import TokenLog
+from t3.routing.infrastructure.worker_client import WorkerLost
 
 logger = logging.getLogger(__name__)
 
@@ -12,21 +14,54 @@ class RouteResult:
     complexity: str
     worker: str
     model_type: str
+    failed_workers: list
+    prompt_tokens: int
+    cached_tokens: int
+    answer_tokens: int
 
 
-def route_request(text, own_id, workers, classify, send):
+def route_request(query, own_id, fresh_workers, classify, workers):
 
-    label = classify(text)
+    label = classify(query.last_message())
+    log = TokenLog()
+    failed_ids = []
+    last_failure = None
 
-    worker = select_worker(label, own_id, workers)
+    while True:
+        candidates = [w for w in fresh_workers() if w["id"] not in failed_ids]
 
-    logger.info(
-        f"Query complexity {label} -> worker {worker['id']} ({worker['model_type']})"
-    )
+        try:
+            worker = select_worker(label, own_id, candidates)
+        except NoEligibleWorker as exc:
+            raise last_failure or exc
 
-    return RouteResult(
-        answer=send(text, worker),
-        complexity=label.upper(),
-        worker=worker["id"],
-        model_type=worker["model_type"],
-    )
+        logger.info(
+            f"Query complexity {label} -> worker {worker['id']} ({worker['model_type']})"
+        )
+
+        if log.tokens:
+            restored = workers.restore(worker, failed_ids[-1])
+            logger.warning(
+                f"Hot switch {failed_ids[-1]} -> {worker['id']} after"
+                f" {len(log.tokens)} tokens:"
+                f" {'checkpoint restored' if restored else 'recomputing'}"
+            )
+
+        try:
+            usage = workers.generate(worker, query, log)
+        except WorkerLost as exc:
+            logger.warning(str(exc))
+            failed_ids.append(worker["id"])
+            last_failure = exc
+            continue
+
+        return RouteResult(
+            answer=log.answer(),
+            complexity=label.upper(),
+            worker=worker["id"],
+            model_type=worker["model_type"],
+            failed_workers=failed_ids,
+            prompt_tokens=usage["prompt_tokens"],
+            cached_tokens=usage["cached_tokens"],
+            answer_tokens=len(log.tokens),
+        )

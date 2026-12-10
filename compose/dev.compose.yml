@@ -2,7 +2,6 @@ name: t3-dev
 
 x-node-env: &node-env
   PEER_ROUTER_URLS: http://node-1:9000,http://node-2:9000,http://node-3:9000
-  ALLOWED_ENGINE_URLS: http://node-1:8000,http://node-2:8000,http://node-3:8000
   ROUTING_ENABLED: "false"
   CHECKPOINTING_ENABLED: "true"
   BLOB_STORE_URL: http://blobstore:7070

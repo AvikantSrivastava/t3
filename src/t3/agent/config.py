@@ -86,7 +86,6 @@ class AgentConfig:
     node_id: str
     model_type: str
     engine_url: str
-    allowed_engine_urls: frozenset
     metrics_interval: float
     metrics_max_age: float
 
@@ -122,7 +121,7 @@ def load_config():
     if metrics_max_age <= metrics_interval:
         raise ValueError("Metrics max age must exceed polling interval")
 
-    advertise_url = optional_origin("ADVERTISE_URL")
+    advertise_url = http_origin(required_env("ADVERTISE_URL"))
 
     gossip_fanout = int(os.getenv("GOSSIP_FANOUT", "3"))
 
@@ -133,9 +132,6 @@ def load_config():
         node_id=required_env("NODE_ID"),
         model_type=model_type,
         engine_url=engine_url,
-        allowed_engine_urls=frozenset(
-            {engine_url, *origin_list("ALLOWED_ENGINE_URLS")}
-        ),
         metrics_interval=metrics_interval,
         metrics_max_age=metrics_max_age,
         peer_router_urls=tuple(

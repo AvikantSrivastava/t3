@@ -124,7 +124,6 @@ def main():
         raise SystemExit("Need at least 2 nodes: an agent never routes to itself")
 
     nodes = plan(args.small, args.large, args.engine_base_port, args.agent_base_port)
-    engines = ",".join(n["engine_url"] for n in nodes)
     agents = ",".join(n["agent_url"] for n in nodes)
     gateway_url = f"http://{HOST}:{args.gateway_port}"
 
@@ -172,7 +171,6 @@ def main():
                     "NODE_ID": n["id"],
                     "MODEL_TYPE": n["model_type"],
                     "ENGINE_URL": n["engine_url"],
-                    "ALLOWED_ENGINE_URLS": engines,
                     "PEER_ROUTER_URLS": agents,
                     "ADVERTISE_URL": n["agent_url"],
                     "AGENT_HOST": HOST,

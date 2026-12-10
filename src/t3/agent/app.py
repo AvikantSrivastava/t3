@@ -5,9 +5,11 @@ from fastapi import FastAPI
 
 from t3.agent.config import load_config
 from t3.agent.http import cluster as cluster_http
+from t3.agent.http import generation as generation_http
 from t3.agent.http import gossip as gossip_http
 from t3.agent.state import AgentState
 from t3.gossip.application.gossip_service import Gossip
+from t3.routing.infrastructure.engine_client import EngineClient
 
 CHECKPOINT_SLOT_ID = 0
 
@@ -19,7 +21,7 @@ def start_thread(target, name):
     return thread
 
 
-def create_app(config=None, classify=None, send=None):
+def create_app(config=None, classify=None):
 
     config = config or load_config()
 
@@ -31,16 +33,18 @@ def create_app(config=None, classify=None, send=None):
 
         gossip = Gossip(state)
         app.state.gossip = gossip
+        app.state.engine = EngineClient(config.engine_url)
+        app.state.save_checkpoint = lambda: None
 
         if config.routing_enabled:
             from t3.routing.infrastructure import complexity_classifier
-            from t3.routing.infrastructure.inference_client import send_request
+            from t3.routing.infrastructure.worker_client import WorkerClient
 
             if classify is None:
                 complexity_classifier.load_classifier(config.classifier_model)
 
             app.state.classify = classify or complexity_classifier.classify_query
-            app.state.send = send or send_request
+            app.state.workers = WorkerClient()
 
         threads = [
             start_thread(state.refresh_metrics, "local-metrics"),
@@ -54,11 +58,17 @@ def create_app(config=None, classify=None, send=None):
 
             service = build_checkpoint_service(config)
             app.state.checkpoints = service
+            app.state.save_checkpoint = lambda: service.checkpoint_in_background(
+                CHECKPOINT_SLOT_ID
+            )
 
             threads.append(
                 start_thread(
                     lambda: run_periodic_checkpoints(
-                        service, CHECKPOINT_SLOT_ID, config.checkpoint_interval, state.stop
+                        service,
+                        CHECKPOINT_SLOT_ID,
+                        config.checkpoint_interval,
+                        state.stop,
                     ),
                     "checkpoints",
                 )
@@ -85,6 +95,7 @@ def create_app(config=None, classify=None, send=None):
 
     app.include_router(gossip_http.router)
     app.include_router(cluster_http.router)
+    app.include_router(generation_http.router)
 
     if config.routing_enabled:
         from t3.agent.http import routing as routing_http

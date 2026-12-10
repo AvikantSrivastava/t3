@@ -1,6 +1,13 @@
 import requests
 
-ROUTE_FIELDS = ("answer", "complexity", "worker", "model_type", "proxy")
+ROUTE_FIELDS = (
+    "answer",
+    "complexity",
+    "worker",
+    "model_type",
+    "proxy",
+    "failed_workers",
+)
 
 
 class ProxyRequestError(RuntimeError):
@@ -29,7 +36,7 @@ def send_request(text, proxy_url):
         response = requests.post(
             f"{proxy_url}/route",
             json={"text": text},
-            timeout=(3, 150),
+            timeout=(3, 600),
             allow_redirects=False,
         )
 

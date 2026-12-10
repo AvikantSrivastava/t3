@@ -10,16 +10,147 @@ llama.cpp engine (small or large model) and, beside it in the same pod, the
 
 1. **Gossip** (always on): SWIM-style exchange of membership and worker state
    (load, health) with every other agent.
-2. **Routing** (`ROUTING_ENABLED`, default on): hybrid routing over the
-   gossiped state, heuristics now and semantic signals later.
-3. **KV-cache checkpointing** (`CHECKPOINTING_ENABLED`, default off): save and
-   restore the local engine's KV cache through llama.cpp's slot API, later
-   shipped to and from a shared KV store.
+2. **Routing** (`ROUTING_ENABLED`, default on): a complexity classifier picks
+   the model size, then gossiped load picks the worker.
+3. **KV-cache checkpointing** (`CHECKPOINTING_ENABLED`, default off): save the
+   local engine's KV cache through llama.cpp's slot API to a shared blob store,
+   and restore it on any node running the same model.
 
 A separate gateway round-robins clients across ready agents.
 
-Request flow: client → gateway `POST /query` → agent `POST /route` → classify →
-select worker → worker engine `POST /v1/chat/completions` → answer.
+Request flow: client → gateway `POST /query` → proxy agent `POST /route` →
+classify → select worker → worker agent `POST /generate` → its own engine
+`POST /completion`, in segments → answer.
+
+## Target design
+
+From the course project proposal (COMPSCI 532, October 2026). This is where the
+project is going; "Status" says what exists.
+
+Research questions: does routing on complexity *and* load beat either alone
+(RQ1), is a learned complexity router worth its cost over rules (RQ2), and how
+much does hot switching save over restarting a request (RQ3)?
+
+### Roles
+
+Every request uses two different nodes, so one crash never loses both the text
+the user has seen and the model's progress:
+
+- **Proxy**: classifies the query, picks the worker, relays the answer, and
+  holds the request's **token log** (every token generated so far).
+- **Worker**: runs the model and holds the **KV cache**.
+
+Any node can take either role, but never both for the same request.
+
+Engines are private: each listens only on localhost inside its node, and the
+gateway is the only published port. A proxy therefore talks to the worker's
+*agent*, which calls its own engine:
+
+    client → gateway → proxy agent → worker agent → worker's engine
+
+The gateway is a plain load balancer over the proxies. It gives each request an
+id and holds the client's connection; if a proxy dies it sends the same id to
+another one. It knows nothing about workers and is assumed to stay up.
+
+### Model routing
+
+1. Complexity picks the model size: `SIMPLE`/`MEDIUM` → small,
+   `COMPLEX`/`REASONING` → large. Hard queries never go to a small model.
+2. Load picks the worker of that size, skipping suspect and dead nodes. Target
+   score: `w1 * queue depth + w2 * recent latency + w3 * KV-cache usage`. GPU
+   utilization is no use as a signal: every node shares one GPU.
+3. A simple query may use a large model that is nearly idle.
+
+### Hot switching
+
+Worker dies:
+
+1. The worker checkpoints its KV cache after every 256-token segment (see
+   "Segmented generation").
+2. The proxy notices a broken stream, a timeout, or a death in gossip.
+3. It picks another worker with the **same model**, since a KV cache only works
+   with the model that made it.
+4. That worker restores the dead node's checkpoint, recomputes only the tokens
+   logged after it, and carries on. No token is lost or repeated.
+
+A stale or missing checkpoint costs time, never correctness: the token log is
+the source of truth and the cache only saves recomputing it.
+
+Proxy dies:
+
+1. The worker keeps generating, because its own agent holds the connection to
+   the engine and buffers the tokens.
+2. The gateway sends the same request id to another proxy.
+3. That proxy finds the worker already running the id and attaches to it. The
+   KV cache never moves.
+
+Either way the client's connection stays open and its request completes. Losing
+the proxy and the worker of one request at the same time is out of scope.
+
+### Segmented generation
+
+llama-server holds a slot save until generation stops, so a crash partway
+through a long answer would find no checkpoint of it. The worker's agent
+therefore asks its engine for at most 256 tokens at a time, saves the slot
+between segments, and continues from the token log (`[prompt, *token_ids]`) until the answer ends. The
+slot still holds the cache, so continuing recomputes almost nothing.
+
+Known cost: with one slot, another queued request can run in the gap and evict
+our cache. The answer stays correct, but its next segment may have to recompute.
+
+The save blocks the answer, but the upload runs in the background. A segment
+that ends while the previous upload is still running skips its checkpoint.
+
+Rejected: saving only between answers. It is simpler, but the new worker would
+recompute the whole answer so far.
+
+### Where we differ from the proposal
+
+| | Proposal | Here |
+|---|---|---|
+| Engine | vLLM | llama.cpp (`llama-server`) |
+| Proxies | small-model nodes only | any node |
+| Checkpoints | LMCache, every N tokens | slot API + S3 blob store, every 256-token segment |
+| Nodes | 4 small, 2 large | 3 small, 3 large |
+| Small model | Qwen2.5-1.5B | Qwen3.5-9B |
+| Large model | Qwen2.5-7B | Qwen3.6-35B-A3B |
+| Learned classifier | zero-shot small LLM | fine-tuned BERT (`cnuland/llm-d-sc-complexity-v2`) |
+
+### What llama-server allows
+
+Measured on our image with Qwen3.5-9B, CPU only, greedy decoding:
+
+- `/completion` accepts `[prompt, *token_ids]`, so an answer can resume from a
+  token log. Resumed on a second engine, with or without a restored checkpoint,
+  it matched the uninterrupted answer token for token.
+- A slot save waits until generation **ends**, so a long answer gets no
+  checkpoint while it is being written. A save between two segments took 0.1 s,
+  and the next segment recomputed one token.
+
+### Status
+
+| Piece | State |
+|---|---|
+| Gossip, failure detection | done |
+| Periodic checkpoints, restore on another node by request | done |
+| Classifier routing, least-queue worker choice | done |
+| Routing and gateway in `dev-inference.compose.yml` | built, not run yet |
+| Segmented generation, checkpoint between segments (plus the 30 s timer) | done |
+| Worker hot switching | done; crash-tested with CPU engines |
+| Rule-based complexity router (RQ2 baseline) | not started |
+| Latency and KV usage in the load score; idle large model for simple queries | not started |
+| Streaming to the client | not started |
+| Proxy hot switching | not started |
+| Private engines, agent-to-agent requests | done |
+| Request ids | not started |
+| Crash injection, experiments, baselines | not started |
+
+### To do later
+
+- **KV-cache cleanup**: nothing deletes old checkpoints yet, neither the blobs
+  in the object store nor the slot files on each node. Decide who owns it.
+- **Gateway queueing**: the gateway will become the only way in, for load tests
+  too, and needs some way to queue requests.
 
 ## Layout (domain-driven design)
 
@@ -46,9 +177,9 @@ compose/
 
 Where future work goes:
 
-- Semantic and hybrid routing: `routing/domain/semantic.py` and a hybrid policy
-  beside `heuristic.py` (heuristics filter, semantics rank). Embedding models or
-  vector lookups go in `routing/infrastructure/`.
+- Routing policies: complexity rules and load scoring go in `routing/domain/`
+  beside `complexity.py` and `heuristic.py`; classifier models go in
+  `routing/infrastructure/`.
 - Checkpoint storage: the `BlobStore` port is in `checkpointing/domain/store.py`
   (`S3BlobStore` when `BLOB_STORE_URL` is set, otherwise `InMemoryBlobStore`).
   Any S3 API works: versitygw in dev, S3/R2/GCS in production; credentials come
@@ -104,7 +235,8 @@ uv run agent              # agent; config from env, AGENT_PORT default 9000
 uv run gossip             # agent with routing + checkpointing off
 uv run gateway            # gateway; GATEWAY_PORT default 7000
 uv run fake-engine --port 8201                     # llama.cpp stand-in
-uv run chatter --hf-dataset tatsu-lab/alpaca --nodes localhost:4001 localhost:4002  # load test; --help
+uv run chatter --hf-dataset tatsu-lab/alpaca --nodes localhost:19001  # load a proxy; --help
+uv run chatter --long-context --nodes localhost:19001   # 20 min growing conversation per node
 uv run --env-file dev/env/node-1.env gossip        # local node 1 (see dev/env/)
 uv add <pkg>               # runtime dependency
 uv add --optional routing <pkg>   # routing-only dependency
@@ -120,8 +252,9 @@ docker build -t t3-agent:routing --build-arg EXTRAS="--extra routing" .
 
 Gossip cluster test (podman or docker). Each node is one container running
 the agent on :9000 and a fake engine on :8000, like an agent/engine pod.
-`ENGINE_URL` must be the node's reachable name (`http://node-1:8000`), not
-127.0.0.1, because it is gossiped to peers:
+`ADVERTISE_URL` must be the agent's reachable name (`http://node-1:9000`), because
+it is gossiped to peers, which send the node its work there. `ENGINE_URL` is only
+used by the node's own agent:
 
 ```sh
 docker compose -f compose/dev.compose.yml up --build -d
@@ -139,8 +272,7 @@ env lists the nodes `t3-cluster` queries, so update it when adding nodes. The
 files in the `blobs` volume; the bastion mounts it read-only at
 `/var/lib/t3/blobs`, one directory per bucket.
 
-Checkpoint round trip from the bastion (`compose/dev-inference.compose.yml`
-works the same against real llama-server):
+Checkpoint round trip from the bastion, in the fake-engine stack:
 
 ```sh
 curl -s node-1:8000/v1/chat/completions -d '{"messages":[{"role":"user","content":"hi"}]}'
@@ -149,6 +281,15 @@ curl -s -X POST node-1:9000/checkpoints/slots/0 | jq  # save slot 0, ship blob
 ls -lh /var/lib/t3/blobs/kv-cache                     # blobs in the object store
 curl -s -X POST node-2:9000/checkpoints/slots/0/restore \
      -H 'content-type: application/json' -d '{"node": "node-1"}'   # {} = own; "slot" picks the source slot
+```
+
+In `compose/dev-inference.compose.yml` the engines are private, so `node-1:8000`
+is unreachable: send work through a node's agent instead. `kvbench` and
+`dev/kv-roundtrip.sh` call engines directly and do not work against that stack.
+
+```sh
+curl -s localhost:19001/route -H 'content-type: application/json' \
+     -d '{"text": "Prove there are infinitely many primes", "max_tokens": 2000}' | jq
 ```
 
 Each agent logs one `round N | probed ... | view alive= suspect= dead=` line
@@ -189,8 +330,9 @@ Python 3.14+ (`.python-version` pins 3.14).
   them only on a private network. When adding auth, add one FastAPI dependency
   in `agent/http/deps.py` and send the header from `SwimClient` and the
   gateway's `proxy_client.py`.
-- Worker URLs from gossip must be in `ALLOWED_ENGINE_URLS`. Do not relax this
-  check; it stops a peer from redirecting queries to arbitrary hosts.
+- A worker's `url` is its agent, never its engine. Worker URLs from gossip must
+  be in `PEER_ROUTER_URLS`. Do not relax this check; it stops a peer from
+  redirecting queries to arbitrary hosts.
 - `PEER_ROUTER_URLS` can be the same list for every agent; `ADVERTISE_URL`
   (the agent's own router URL) is filtered out so it never pings itself.
 - Checkpointing needs llama-server started with `--slot-save-path DIR`, and the
