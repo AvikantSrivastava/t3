@@ -1,0 +1,40 @@
+{"kind": "easy", "prompt": "hi"}
+{"kind": "easy", "prompt": "What is the capital of Australia?"}
+{"kind": "easy", "prompt": "How many days are there in a leap year?"}
+{"kind": "easy", "prompt": "Translate \"good morning\" into Spanish."}
+{"kind": "easy", "prompt": "What colour do you get when you mix blue and yellow?"}
+{"kind": "easy", "prompt": "Who wrote Romeo and Juliet?"}
+{"kind": "easy", "prompt": "What is 17 + 26?"}
+{"kind": "easy", "prompt": "Give me three synonyms for happy."}
+{"kind": "easy", "prompt": "What does HTTP stand for?"}
+{"kind": "easy", "prompt": "What is the boiling point of water in Celsius?"}
+{"kind": "easy", "prompt": "Which planet is closest to the sun?"}
+{"kind": "easy", "prompt": "Is a tomato a fruit or a vegetable?"}
+{"kind": "easy", "prompt": "Fix the spelling: \"I recieved teh package yestarday.\""}
+{"kind": "easy", "prompt": "What is the opposite of ancient?"}
+{"kind": "easy", "prompt": "Name a mammal that can fly."}
+{"kind": "easy", "prompt": "What is Kafka?"}
+{"kind": "easy", "prompt": "Write a one-line birthday message for a coworker."}
+{"kind": "easy", "prompt": "How do I make a file executable in Linux?"}
+{"kind": "easy", "prompt": "What is the currency of Japan?"}
+{"kind": "easy", "prompt": "List the primary colours."}
+{"kind": "hard", "prompt": "Prove there are infinitely many primes, then adapt the proof to primes congruent to 3 mod 4."}
+{"kind": "hard", "prompt": "Explain how Raft handles split votes and log divergence, then compare its safety argument with Multi-Paxos."}
+{"kind": "hard", "prompt": "Design a rate limiter for 10 million users across five regions. Cover consistency, failure modes and hot keys."}
+{"kind": "hard", "prompt": "Prove that the square root of 2 is irrational, then generalise to the square root of any non-square integer."}
+{"kind": "hard", "prompt": "Derive the time complexity of merge sort from its recurrence, then explain when quicksort beats it in practice and why."}
+{"kind": "hard", "prompt": "A train leaves A at 60 km/h and another leaves B, 300 km away, at 90 km/h half an hour later, heading towards it. A bird flies between them at 120 km/h from the moment the second departs. How far does the bird fly? Show every step."}
+{"kind": "hard", "prompt": "Write a thread-safe LRU cache in Python with per-entry expiry, then analyse its races and lock contention."}
+{"kind": "hard", "prompt": "Derive the backpropagation equations for a two-layer network with softmax cross-entropy loss, step by step."}
+{"kind": "hard", "prompt": "Compare snapshot isolation and serializability. Construct a write-skew anomaly and show how serializable snapshot isolation prevents it."}
+{"kind": "hard", "prompt": "Twelve coins look identical but one is heavier or lighter. Find it in three weighings and prove your strategy always works."}
+{"kind": "hard", "prompt": "Explain why the halting problem is undecidable, then use a reduction to show that program equivalence is too."}
+{"kind": "hard", "prompt": "Design the schema, sharding strategy and consistency model for a collaborative document editor. Justify CRDTs or operational transforms."}
+{"kind": "hard", "prompt": "Prove by induction that the sum of the first n cubes equals the square of the sum of the first n integers."}
+{"kind": "hard", "prompt": "Analyse the trade-offs between paged attention, KV-cache offloading and prefix caching for serving language models on one GPU."}
+{"kind": "hard", "prompt": "Implement Dijkstra's algorithm in Rust with a binary heap, prove it correct, and explain why negative edges break it."}
+{"kind": "hard", "prompt": "You have two eggs and 100 floors. Derive the optimal strategy for the worst case, then generalise to k eggs and n floors."}
+{"kind": "hard", "prompt": "Explain the CAP theorem rigorously, including common misreadings, and classify three real databases with justification."}
+{"kind": "hard", "prompt": "Derive the Black-Scholes equation from a delta-hedged portfolio and discuss which assumptions fail in real markets."}
+{"kind": "hard", "prompt": "Debug this reasoning: \"All horses are the same colour, by induction on the size of the herd.\" Find the exact flaw."}
+{"kind": "hard", "prompt": "Evaluate the causes of the 2008 financial crisis, weigh regulation against market failure, and defend one position."}
