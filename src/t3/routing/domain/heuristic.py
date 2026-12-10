@@ -1,3 +1,5 @@
+import random
+
 from t3.routing.domain.complexity import required_model_type
 from t3.routing.domain.worker import is_routable, queue_length
 
@@ -19,4 +21,6 @@ def select_worker(label, own_id, workers):
     if not candidates:
         raise NoEligibleWorker("No eligible workers available")
 
-    return min(candidates, key=queue_length)
+    shortest = min(queue_length(worker) for worker in candidates)
+
+    return random.choice([w for w in candidates if queue_length(w) == shortest])

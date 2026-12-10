@@ -37,3 +37,14 @@ def test_no_eligible_worker():
 def test_unknown_label():
     with pytest.raises(ValueError):
         select_worker("weird", "proxy", WORKERS)
+
+
+def test_equally_busy_workers_share_the_load():
+    tied = [{**WORKERS[0], "id": id, "processing": 1, "deferred": 0} for id in "ab"]
+    busier = {**tied[0], "id": "c", "processing": 2}
+
+    picks = {
+        select_worker("SIMPLE", "proxy", [busier, *tied])["id"] for _ in range(100)
+    }
+
+    assert picks == {"a", "b"}
