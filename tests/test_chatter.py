@@ -11,7 +11,15 @@ def test_long_context_grows_one_conversation_and_retries(monkeypatch):
     def ask(node, messages):
         sent.append([m["content"] for m in messages])
         ok = len(sent) != 2
-        record = {"ok": ok, "error": "down", "context": 1, "cached": 0, "ttft": 0.1}
+        record = {
+            "ok": ok,
+            "error": "down",
+            "worker": "w",
+            "prompt_tokens": 1,
+            "cached_tokens": 0,
+            "answer_tokens": 1,
+            "latency": 0.1,
+        }
         return record, "answer" if ok else "partial"
 
     book = {"short_book_title": "Book", "text": "x" * 100_000}

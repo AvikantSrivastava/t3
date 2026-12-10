@@ -3,6 +3,7 @@ import itertools
 import json
 import threading
 import time
+from collections import Counter
 from functools import partial
 from pathlib import Path
 
@@ -100,8 +101,9 @@ def read_book(node, book, n_ctx, args, ask, stop):
         messages.append({"role": "assistant", "content": answer})
         print(
             f"{time.strftime('%H:%M:%S')} {node} turn {turn + 1}/{turns}  "
-            f"context {record['context']}/{n_ctx} tokens  "
-            f"cached {record['cached']}  ttft {record['ttft'] or 0:.2f}s\n"
+            f"{record['worker']}  "
+            f"context {record['prompt_tokens'] + record['answer_tokens']}/{n_ctx} tokens  "
+            f"cached {record['cached_tokens']}  took {record['latency']:.2f}s\n"
             f"    {' '.join(answer.split())}",
             flush=True,
         )
@@ -112,53 +114,29 @@ def read_book(node, book, n_ctx, args, ask, stop):
 
 def send(session, node, messages, args):
 
-    record = {
-        "node": node,
-        "started_at": time.time(),
-        "ok": False,
-        "ttft": None,
-        "tokens": 0,
-        "context": None,
-        "cached": None,
-    }
+    record = {"node": node, "started_at": time.time(), "ok": False}
     answer = ""
     start = time.perf_counter()
 
     try:
-        with session.post(
-            f"{node}/v1/chat/completions",
+        response = session.post(
+            f"{node}/route",
             json={
                 "messages": messages,
                 "max_tokens": args.max_tokens,
-                "temperature": 0.7,
-                "stream": True,
-                "chat_template_kwargs": (
-                    {"enable_thinking": False} if args.long_context else {}
-                ),
+                "thinking": not args.long_context,
             },
-            stream=True,
             timeout=TIMEOUT_SECONDS,
-        ) as response:
-            response.raise_for_status()
+        )
 
-            for line in response.iter_lines():
-                if not line.startswith(b"data: ") or line == b"data: [DONE]":
-                    continue
-                chunk = json.loads(line[6:])
-                if timings := chunk.get("timings"):
-                    record["cached"] = timings.get("cache_n", 0)
-                    record["context"] = (
-                        record["cached"] + timings["prompt_n"] + timings["predicted_n"]
-                    )
-                delta = (chunk.get("choices") or [{}])[0].get("delta", {})
-                answer += delta.get("content") or ""
-                if delta.get("content") or delta.get("reasoning_content"):
-                    record["ttft"] = record["ttft"] or time.perf_counter() - start
-                    record["tokens"] += 1
+        if response.ok:
+            body = response.json()
+            answer = body.pop("answer")
+            record.update(body, ok=True)
+        else:
+            record["error"] = f"{response.status_code}: {response.text[:200]}"
 
-        record["ok"] = True
-
-    except (requests.RequestException, ValueError) as exc:
+    except (requests.RequestException, ValueError, KeyError) as exc:
         record["error"] = str(exc)[:200]
 
     record["latency"] = time.perf_counter() - start
@@ -173,12 +151,14 @@ def report(records, nodes, elapsed):
     for node in nodes:
         mine = [r for r in records if r["node"] == node]
         ok = [r for r in mine if r["ok"]]
+        workers = Counter(r["worker"] for r in ok)
         print(
             f"{node:<26} reqs {len(mine):>5}  err {len(mine) - len(ok):>4}  "
             f"p50 {pct([r['latency'] for r in ok], 0.5):>6}  "
             f"p95 {pct([r['latency'] for r in ok], 0.95):>6}  "
-            f"ttft50 {pct([r['ttft'] for r in ok if r['ttft']], 0.5):>6}  "
-            f"tok/s {sum(r['tokens'] for r in ok) / elapsed:>6.1f}"
+            f"tok/s {sum(r['answer_tokens'] for r in ok) / elapsed:>6.1f}  "
+            f"hot switches {sum(len(r['failed_workers']) for r in ok)}  "
+            f"workers {' '.join(f'{w}:{n}' for w, n in sorted(workers.items())) or '-'}"
         )
 
 
@@ -200,7 +180,7 @@ def parse_args():
     p.add_argument("--split", default="train")
     p.add_argument("--max-prompt-chars", type=int)
     p.add_argument(
-        "--nodes", nargs="+", required=True, help="engine URLs, e.g. localhost:4001"
+        "--nodes", nargs="+", required=True, help="agent URLs, e.g. localhost:19001"
     )
     p.add_argument(
         "--duration", type=float, help="seconds to run (--long-context: 1200)"
@@ -235,7 +215,7 @@ def main():
     def converse(node):
         session = requests.Session()
         try:
-            slots = session.get(f"{node}/slots", timeout=10)
+            slots = session.get(f"{node}/checkpoints/slots", timeout=10)
             slots.raise_for_status()
             n_ctx = slots.json()[0]["n_ctx"]
         except requests.RequestException as exc:
