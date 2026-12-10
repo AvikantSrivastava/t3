@@ -56,12 +56,13 @@ def parse_args():
                    help="engines; the default matches compose/dev-inference.compose.yml")
     p.add_argument("--loads", type=float, nargs="+", default=[0.5, 0.8],
                    help="offered load as a fraction of ideal capacity")
-    p.add_argument("--slots", type=int, default=4, help="llama-server --parallel")
+    p.add_argument("--slots", type=int, default=1, help="llama-server --parallel")
     p.add_argument("--duration", type=float, default=600, help="simulated seconds per run")
     p.add_argument("--seeds", type=int, default=3, help="runs averaged per cell")
     p.add_argument("--checkpoint-every", type=int, default=256,
                    help="tokens between KV checkpoints (T3: one per 256-token segment)")
-    p.add_argument("--engine-profile", help="calibrate_engine.py output")
+    p.add_argument("--engine-profile", default=str(Path(__file__).parent / "homelab.json"),
+                   help="engine speeds; the default is measured on the homelab")
     gsm8k.add_data_arguments(p)
     args = p.parse_args()
 
@@ -354,10 +355,9 @@ def write_report(args, ctx):
 
     md += ["## Caveats", "",
            "- Everything except the router evaluation and the gossip section is simulated. Engine"
-           " speeds are assumptions until replaced with `--engine-profile`: the homelab's large"
-           " model is a 3B-active MoE and may decode about as fast as the 9B small model.",
-           "- The homelab runs llama-server with `-np 1` (one request per engine); pass"
-           " `--slots 1` to match it.",
+           " speeds come from `--engine-profile`.",
+           "- The simulator gives every engine its own GPU. The homelab's six share one, so its"
+           " real capacity is lower.",
            "- Answer accuracy needs real model outputs on GSM8K; nothing here measures it.",
            f"- A hung worker is detected only by the agent's {HANG_READ_TIMEOUT_S:g} s read timeout"
            " today. The 'hang, abort on SUSPECT' scenario shows what aborting the stream when"

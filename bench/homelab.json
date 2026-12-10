@@ -1,0 +1,4 @@
+{
+  "small": {"decode_ms": 14.9, "prefill_tps": 273},
+  "large": {"decode_ms": 12.6, "prefill_tps": 381}
+}

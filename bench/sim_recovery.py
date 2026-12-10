@@ -1,9 +1,8 @@
 """RQ3: recovery time, wasted GPU work, lost/repeated tokens and no-crash
 overhead for each recovery strategy, swept over the crash point.
 
-None of these strategies exist in T3 yet (today the gateway never retries and
-the agent waits up to 120 s on a dead engine), so this is a model. The parts
-that come from the real system: failure detection times from
+T3 does hot_switch when a worker dies; the others are baselines. All four are
+modeled here. The parts that come from the real system: failure detection times from
 bench/measure_gossip.py (--gossip-json), and the engine speeds shared with
 bench/sim_routing.py (replace with bench/calibrate_engine.py output).
 

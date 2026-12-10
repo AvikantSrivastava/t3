@@ -30,8 +30,15 @@ Most of what the research questions compare does not exist yet:
   complexity-only are simulated beside it.
 - The serving path is not streaming (`stream: False`), so TTFT cannot be
   observed end to end yet.
-- There is no token log, failover or hot switching. The gateway never retries,
-  and the agent waits up to 120 s on an engine that stopped responding.
+- Worker hot switching works, but its baselines (restart, token log alone) do
+  not exist. Proxy failover is not built: the gateway never retries. An engine
+  that hangs without closing its connection is only noticed after 120 s.
+
+`simulate.py` defaults to the homelab: one slot per engine and the speeds in
+`homelab.json`, from the engines' own `/metrics` (one request at a time).
+Prefill there was measured on short prompts, so it is probably too low. The
+single-purpose scripts still default to 4 slots and assumed speeds: pass
+`--slots 1 --engine-profile bench/homelab.json`.
 
 The simulators keep the real system's behavior wherever it exists: the
 agent's `select_worker`, metrics polled every 2 s and gossiped every 1 s, and
@@ -44,7 +51,7 @@ the rule that an agent never routes to its own engine.
 uv run bench/measure_gossip.py --json kill.json
 uv run bench/measure_gossip.py --mode hang --json hang.json
 
-# 2. Real engine numbers, once per model (needs llama-server --parallel 4 --slot-save-path DIR)
+# 2. Real engine numbers, once per model (not on the homelab: engines are private; needs llama-server --parallel 4 --slot-save-path DIR)
 uv run bench/calibrate_engine.py --url http://HOST:8080 --model-type small --profile profile.json
 uv run bench/calibrate_engine.py --url http://HOST:8080 --model-type large --profile profile.json
 
@@ -55,7 +62,7 @@ uv run bench/sim_routing.py --topology small:2,large:1                     # dev
 uv run bench/sim_recovery.py --engine-profile profile.json --gossip-json hang.json   # RQ3
 
 # 4. Live deployment
-uv run bench/loadtest.py --url http://GATEWAY:7000 --rate 2 --duration 300 --json off.json
+uv run bench/loadtest.py --url http://GATEWAY:7000 --rate 0.05 --duration 600 --json off.json
 uv run bench/loadtest.py --compare off.json on.json
 ```
 
